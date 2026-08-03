@@ -335,7 +335,7 @@ Configure these Actions Secrets for a production Android signature:
 | `ANDROID_KEY_ALIAS` | Signing key alias |
 | `ANDROID_KEY_PASSWORD` | Signing key password |
 
-When all four values are present, the workflow creates a release APK. Otherwise it creates an installable APK with `debug` in its filename. Keystores are ignored by Git.
+When all four values are present, the workflow creates a release APK. An unsigned manual test run can still create an installable APK with `debug` in its filename; tag releases and manual publish runs fail when signing is missing so that an APK with an unstable debug signature is never published. Keystores are ignored by Git.
 
 ## HarmonyOS PC
 

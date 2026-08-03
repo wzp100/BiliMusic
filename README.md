@@ -360,7 +360,7 @@ npm run android:build
 | `ANDROID_KEY_ALIAS` | 签名别名 |
 | `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
 
-四项签名配置齐全时生成 release APK；未配置或配置不完整时，工作流会生成可安装的 debug APK，并在文件名中明确标记 `debug`。keystore 不会写入仓库。
+四项签名配置齐全时生成 release APK。手动运行且不发布时，未配置签名也可生成带 `debug` 标记的测试 APK；标签发布或手动发布缺少签名时会直接失败，避免发布无法稳定覆盖升级的随机签名包。keystore 不会写入仓库。
 
 ## HarmonyOS PC
 
