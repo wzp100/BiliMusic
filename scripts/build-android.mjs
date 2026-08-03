@@ -21,11 +21,11 @@ if (!fs.existsSync(gradlePath)) {
 const gradleCommand =
   process.platform === 'win32'
     ? process.env.ComSpec || 'cmd.exe'
-    : `./${gradleFile}`
+    : 'bash'
 const gradleArgs =
   process.platform === 'win32'
     ? ['/d', '/c', gradleFile, task, '--no-daemon']
-    : [task, '--no-daemon']
+    : [gradleFile, task, '--no-daemon']
 
 const result = spawnSync(gradleCommand, gradleArgs, {
   cwd: androidRoot,
@@ -35,6 +35,10 @@ const result = spawnSync(gradleCommand, gradleArgs, {
     ANDROID_VERSION_NAME: process.env.ANDROID_VERSION_NAME || pkg.version,
   },
 })
+
+if (result.error) {
+  console.error(result.error.message)
+}
 
 if (result.status !== 0) {
   process.exit(result.status ?? 1)
