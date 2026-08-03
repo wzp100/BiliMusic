@@ -311,6 +311,32 @@ Configured targets:
 - macOS: DMG and ZIP.
 - Linux: AppImage and DEB.
 
+## Android Build
+
+The Android app uses Capacitor 8 and supports Android 7 (API 24) or newer. Native HTTP patching is enabled for cross-origin API requests inside the WebView.
+
+```bash
+npm run android:sync
+npm run android:build
+```
+
+The default task creates an installable debug APK. Set `ANDROID_BUILD_TYPE=release` and provide the signing environment variables to create a signed release APK locally. The native project is under `android/`.
+
+## Automated GitHub Releases
+
+Pushing a `v*` tag runs `.github/workflows/build.yml`, builds the Windows x64 installer and Android APK in parallel, and attaches both to the same GitHub Release. The workflow can also be dispatched manually.
+
+Configure these Actions Secrets for a production Android signature:
+
+| Secret | Purpose |
+| ------ | ------- |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded keystore file |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Signing key alias |
+| `ANDROID_KEY_PASSWORD` | Signing key password |
+
+When all four values are present, the workflow creates a release APK. Otherwise it creates an installable APK with `debug` in its filename. Keystores are ignored by Git.
+
 ## HarmonyOS PC
 
 The HarmonyOS PC Electron project is located at:
@@ -378,6 +404,8 @@ Build -> Build Hap(s)/APP(s) -> Build Hap(s)
 | `npm run preview`         | Preview frontend build                   |
 | `npm run electron:start`  | Build and start Electron                 |
 | `npm run electron:build`  | Package desktop installers               |
+| `npm run android:sync`    | Build and sync the Android project       |
+| `npm run android:build`   | Build an Android APK                     |
 | `npm run harmony:prepare` | Build and sync HarmonyOS resources       |
 | `npm run harmony:build`   | Sync resources and try building HAP      |
 
@@ -402,8 +430,10 @@ BiliMusic
 │  ├─ styles/                Global styles and Apple Music design system
 │  └─ types/                 Electron bridge and domain types
 ├─ scripts/
+│  ├─ build-android.mjs      Invoke Gradle to build the Android APK
 │  ├─ prepare-harmony.mjs    Sync HarmonyOS app resources
 │  └─ build-harmony.mjs      Try Hvigor HAP build
+├─ android/                  Capacitor Android native project
 ├─ platform/HarmonyOS/       HarmonyOS PC Electron project
 ├─ dist/                     Frontend build output
 ├─ dist-electron/            Electron build output

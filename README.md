@@ -336,6 +336,32 @@ release/
 - macOS: DMG 与 ZIP。
 - Linux: AppImage 与 DEB。
 
+## Android 构建
+
+Android 端基于 Capacitor 8，支持 Android 7（API 24）及更高版本。原生 HTTP 适配已启用，用于处理 WebView 中的跨域 API 请求。
+
+```bash
+npm run android:sync
+npm run android:build
+```
+
+默认构建可直接安装的 debug APK。设置 `ANDROID_BUILD_TYPE=release` 并提供签名环境变量后，可在本地构建正式 APK。Android 原生工程位于 `android/`。
+
+## GitHub 自动发布
+
+推送 `v*` 标签时，`.github/workflows/build.yml` 会并行构建 Windows x64 安装程序和 Android APK，并将两者上传到同一个 GitHub Release。也可以从 Actions 页面手动运行并选择发布。
+
+正式 Android 签名需要在仓库 Actions Secrets 中配置：
+
+| Secret | 用途 |
+| ------ | ---- |
+| `ANDROID_KEYSTORE_BASE64` | keystore 文件的 Base64 内容 |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 |
+| `ANDROID_KEY_ALIAS` | 签名别名 |
+| `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
+
+四项签名配置齐全时生成 release APK；未配置或配置不完整时，工作流会生成可安装的 debug APK，并在文件名中明确标记 `debug`。keystore 不会写入仓库。
+
 ## HarmonyOS PC
 
 鸿蒙 PC Electron 工程位于：
@@ -403,6 +429,8 @@ Build -> Build Hap(s)/APP(s) -> Build Hap(s)
 | `npm run preview`         | 预览前端构建产物           |
 | `npm run electron:start`  | 构建后启动 Electron        |
 | `npm run electron:build`  | 打包桌面安装包             |
+| `npm run android:sync`    | 构建并同步 Android 工程    |
+| `npm run android:build`   | 构建 Android APK           |
 | `npm run harmony:prepare` | 构建并同步鸿蒙资源         |
 | `npm run harmony:build`   | 同步资源并尝试构建 HAP     |
 
@@ -427,12 +455,14 @@ BiliMusic
 │  ├─ styles/                全局样式与 Apple Music 风格系统
 │  └─ types/                 Electron bridge 与业务类型
 ├─ scripts/
+│  ├─ build-android.mjs      调用 Gradle 构建 Android APK
 │  ├─ prepare-harmony.mjs    同步 HarmonyOS app 资源
 │  └─ build-harmony.mjs      尝试调用 Hvigor 构建 HAP
+├─ android/                  Capacitor Android 原生工程
 ├─ platform/HarmonyOS/       HarmonyOS PC Electron 工程
 ├─ dist/                     前端构建产物
 ├─ dist-electron/            Electron 构建产物
-└─ release/                  桌面端安装包输出
+└─ release/                  桌面端与 Android 安装包输出
 ```
 
 ## 数据持久化

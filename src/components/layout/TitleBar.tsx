@@ -7,6 +7,7 @@ export default function TitleBar() {
   const [query, setQuery] = useState('')
   const location = useLocation()
   const navigate = useNavigate()
+  const hasDesktopWindowControls = Boolean(window.electronAPI)
   const useNativeWindowControls = window.electronAPI?.platform === 'openharmony'
   const searchQuery = useMemo(() => {
     if (location.pathname !== '/search') return ''
@@ -47,7 +48,7 @@ export default function TitleBar() {
         />
       </form>
 
-      {!useNativeWindowControls && (
+      {hasDesktopWindowControls && !useNativeWindowControls && (
         <div className="app-titlebar__controls">
           <WindowButton icon={<Minus size={14} />} action="minimize" label="最小化" />
           <WindowButton icon={maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />} action="maximize" label={maximized ? '还原窗口' : '最大化'} />
