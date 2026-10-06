@@ -9,6 +9,7 @@ export interface VideoInfo {
   ownerMid: number
   duration: number
   cid: number
+  pubdate?: number
   stat: {
     view: number
     like: number

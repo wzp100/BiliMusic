@@ -3,7 +3,8 @@ import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath, pathToFileURL } from 'url'
-import { registerBiliApiHandlers } from './biliApi'
+import { ensureBuvid, registerBiliApiHandlers } from './biliApi'
+import { destroyDesktopLyricsWindow, registerDesktopLyricsHandlers } from './desktopLyrics'
 import { registerLyricsApiHandlers } from './lyricsApi'
 import { initUpdates, getActiveRendererRoot } from './updater'
 import { registerWebdavHandlers } from './webdav'
@@ -23,6 +24,12 @@ protocol.registerSchemesAsPrivileged([
 app.commandLine.appendSwitch('remote-debugging-port', '17689')
 app.commandLine.appendSwitch('remote-allow-origins', '*')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+
+// 默认 UA 带 "Electron/x" 与应用名，B站风控会对其返回 -352（如音乐排行榜），
+// 去掉这两段，让请求与普通 Chrome 一致。须在创建任何窗口 / 请求之前设置。
+app.userAgentFallback = app.userAgentFallback
+  .replace(/\s?Electron\/\S+/i, '')
+  .replace(/\s?bilimusic\/\S+/i, '')
 
 // B站请求头处理
 //
@@ -711,6 +718,7 @@ function sendTrayCommand(command: TrayCommand) {
   if (command === 'quit') {
     isQuitting = true
     trayWindow?.close()
+    destroyDesktopLyricsWindow()
     mainWindow?.destroy()
     app.quit()
     return
@@ -868,7 +876,13 @@ app.whenReady().then(() => {
   }
   setupBiliHeaders()
   registerBiliApiHandlers()
+  void ensureBuvid()
   registerLyricsApiHandlers()
+  registerDesktopLyricsHandlers({
+    getMainWindow: () => mainWindow,
+    sendPlayerCommand: sendTrayCommand,
+    isHarmonyOS,
+  })
   registerWebdavHandlers()
   // 更新模块须在创建窗口前初始化：bootReconcile 先定下生效的渲染层根目录，供 app:// 加载
   initUpdates({

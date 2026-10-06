@@ -53,10 +53,11 @@ export async function getMusicRanking(): Promise<VideoInfo[]> {
       title: v.title,
       desc: v.description || v.desc || '',
       pic: normalizePic(v.pic),
-      ownerName: v.author || v.owner?.name || '',
+      ownerName: (typeof v.author === 'string' ? v.author : v.author?.name) || v.owner?.name || '',
       ownerMid: v.mid || v.owner?.mid || 0,
       duration: dur,
       cid: v.cid || 0,
+      pubdate: v.pubdate || v.ctime || undefined,
       stat: {
         view: v.play || v.stat?.view || 0,
         like: v.stat?.like || 0,
@@ -68,8 +69,19 @@ export async function getMusicRanking(): Promise<VideoInfo[]> {
   // 来源：https://www.bilibili.com/v/popular/rank/music
   // 该页面当前由 /x/web-interface/ranking/v2?rid=1003&type=all 注水。
   const { getMusicPopularRank } = await import('@/services/bilibiliApi')
-  const data = await getMusicPopularRank()
-  return (data.list || []).map(parseItem)
+  // 排行榜接口的风控（-352）是概率性的，短暂退避后重试通常即可成功
+  let lastError: unknown
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const data = await getMusicPopularRank()
+      return (data.list || []).map(parseItem)
+    } catch (error) {
+      lastError = error
+      if ((error as { code?: number })?.code !== -352) break
+      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)))
+    }
+  }
+  throw lastError
 }
 
 export async function getMusicChannelRecommendations(page = 1, pageSize = 20): Promise<VideoInfo[]> {
@@ -79,10 +91,12 @@ export async function getMusicChannelRecommendations(page = 1, pageSize = 20): P
     title: v.title,
     desc: v.description || v.desc || '',
     pic: normalizePic(v.pic || v.cover || ''),
-    ownerName: v.author || v.owner?.name || '',
-    ownerMid: v.mid || v.owner?.mid || 0,
+    // 不同接口的 author 有字符串和 { mid, name } 两种形态
+    ownerName: (typeof v.author === 'string' ? v.author : v.author?.name) || v.owner?.name || '',
+    ownerMid: v.mid || v.author?.mid || v.owner?.mid || 0,
     duration: typeof v.duration === 'string' ? parseLength(v.duration) : (v.duration || 0),
     cid: v.cid || 0,
+    pubdate: v.pubdate || v.ctime || undefined,
     stat: {
       view: v.play || v.stat?.view || 0,
       like: v.stat?.like || 0,
@@ -90,7 +104,14 @@ export async function getMusicChannelRecommendations(page = 1, pageSize = 20): P
     },
   })
 
-  const { getMusicChannelDynamic, getRecommendedVideos: rendererRec } = await import('@/services/bilibiliApi')
+  const { getMusicRegionFeed, getMusicChannelDynamic, getRecommendedVideos: rendererRec } = await import('@/services/bilibiliApi')
+  try {
+    const data = await getMusicRegionFeed(page, pageSize)
+    const list = (data.archives || []).filter((v) => v?.bvid)
+    if (list.length) return list.map(parseItem)
+  } catch {
+    // 分区推荐流失败时依次尝试旧接口
+  }
   try {
     const data = await getMusicChannelDynamic(page, pageSize)
     const list = data.archives || []
@@ -205,7 +226,7 @@ async function getVideoPageMusicMetadata(track: Track): Promise<BiliMusicPageMet
     })
     const html = await resp.text()
     const pageMetadata = parseVideoPageMusicMetadata(html)
-    const detailMetadata = pageMetadata.musicId ? await getBgmDetailMetadata(pageMetadata.musicId) : null
+    const detailMetadata = pageMetadata?.musicId ? await getBgmDetailMetadata(pageMetadata.musicId) : null
     const metadata = mergeMusicMetadata(pageMetadata, detailMetadata)
     videoPageMusicCache.set(pageUrl, { ts: Date.now(), metadata })
     return metadata

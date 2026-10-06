@@ -4830,3 +4830,220 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== 登录弹窗：扫码 / 密码 / 短信 ===== */
+.login-tabs {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-border) 54%, transparent);
+}
+
+.login-tab {
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  font: 600 13px/1 var(--font-body);
+  cursor: pointer;
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.login-tab:hover {
+  color: var(--color-foreground);
+}
+
+.login-tab.is-active {
+  background: var(--glass-bg-heavy);
+  color: var(--color-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.login-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login-row {
+  display: flex;
+  gap: 8px;
+}
+
+.login-row > .login-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.login-field {
+  position: relative;
+}
+
+.login-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-heavy);
+  color: var(--color-foreground);
+  font: 500 14px/1 var(--font-body);
+  outline: 0;
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+
+.login-input::placeholder {
+  color: var(--color-muted);
+}
+
+.login-input:focus {
+  border-color: color-mix(in srgb, var(--color-primary) 52%, var(--glass-border));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.login-field .login-input {
+  padding-right: 44px;
+}
+
+.login-row > .login-input--country {
+  flex: 0 0 104px;
+  padding: 0 10px 0 14px;
+  cursor: pointer;
+}
+
+.login-field__icon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.login-field__icon:hover {
+  color: var(--color-foreground);
+}
+
+.login-primary,
+.login-secondary {
+  height: 40px;
+  border-radius: 999px;
+  font: 600 14px/1 var(--font-body);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity var(--duration-fast) ease, transform var(--duration-fast) ease;
+}
+
+.login-primary {
+  width: 100%;
+  border: 0;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.login-secondary {
+  flex: 0 0 auto;
+  min-width: 108px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 46%, transparent);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 13px;
+}
+
+.login-primary:active:not(:disabled),
+.login-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.login-primary:disabled,
+.login-secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.login-notice {
+  margin: 0;
+  font: 500 12px/1.5 var(--font-body);
+}
+
+.login-notice--error {
+  color: var(--color-destructive);
+}
+
+.login-notice--info {
+  color: var(--color-muted);
+}
+
+.login-link {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-footnote {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--color-muted);
+  font: 500 11px/1.4 var(--font-body);
+  text-align: center;
+}
+
+.login-success {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.am-empty__action {
+  margin-top: 18px;
+  display: flex;
+  justify-content: center;
+}
+
+/* 信息栏：名字可截断，播放量 / 日期不截断 */
+.am-meta {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.am-meta__primary {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.am-meta__extra {
+  flex: 0 0 auto;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}

@@ -14,6 +14,7 @@ import {
   type UpVideo,
 } from '@/services/api'
 import type { Track } from '@/types'
+import { formatFullDate, formatPubDate } from '@/utils/format'
 
 type SearchType = 'video' | 'user'
 type SelectedUser = { mid: number; name: string; avatar: string }
@@ -91,6 +92,7 @@ function searchItemToTrack(item: SearchItem): Track {
     videoUrl: `https://www.bilibili.com/video/${item.bvid}`,
     bvid: item.bvid,
     playCount: item.play,
+    pubdate: item.pubdate,
     isLiked: false,
   }
 }
@@ -547,7 +549,8 @@ function VideoRow({ track, subtitle, artistName, playText, durationText, onArtis
 }) {
   const player = usePlayer()
   const isCurrent = player.currentTrack?.id === track.id
-  const metaText = subtitle || [artistName, playText].filter(Boolean).join(' · ')
+  const dateText = formatPubDate(track.pubdate)
+  const metaText = [subtitle || [artistName, playText].filter(Boolean).join(' · '), dateText].filter(Boolean).join(' · ')
 
   return (
     <motion.div
@@ -571,12 +574,12 @@ function VideoRow({ track, subtitle, artistName, playText, durationText, onArtis
 
       <div className="apple-search-row__main">
         <div className="apple-search-row__title">{track.title}</div>
-        <div className="apple-search-row__meta">
+        <div className="apple-search-row__meta am-meta" title={formatFullDate(track.pubdate) || undefined}>
           {artistName && onArtistClick ? (
             <>
               <button
                 type="button"
-                className="apple-search-author-link"
+                className="apple-search-author-link am-meta__primary"
                 onClick={(event) => {
                   event.stopPropagation()
                   onArtistClick()
@@ -585,9 +588,10 @@ function VideoRow({ track, subtitle, artistName, playText, durationText, onArtis
               >
                 {artistName}
               </button>
-              {playText && <span> · {playText}</span>}
+              {playText && <span className="am-meta__extra"> · {playText}</span>}
+              {dateText && <span className="am-meta__extra"> · {dateText}</span>}
             </>
-          ) : metaText}
+          ) : <span className="am-meta__primary">{metaText}</span>}
         </div>
       </div>
 
@@ -699,6 +703,7 @@ function UserSpaceView({ user, onBack }: { user: SelectedUser; onBack: () => voi
     videoUrl: `https://www.bilibili.com/video/${v.bvid}`,
     bvid: v.bvid,
     playCount: v.play,
+    pubdate: v.created || undefined,
     isLiked: false,
   }), [user.name])
 

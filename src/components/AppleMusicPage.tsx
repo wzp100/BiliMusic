@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { Clock, Heart, Music, Play, Trash2 } from 'lucide-react'
 import TrackActions from '@/components/TrackActions'
 import type { Track } from '@/types'
+import { formatFullDate, formatPubDate } from '@/utils/format'
 
 export function MusicPageShell({ children }: { children: React.ReactNode }) {
   return (
@@ -118,11 +119,30 @@ export function FeaturedTrackCard({
       <div className="am-feature-card__body">
         <div>
           <h3>{track.title}</h3>
-          <p>{track.artist} · {formatCount(track.playCount || 0)}播放</p>
+          <MetaLine
+            primary={track.artist}
+            extras={[track.playCount > 0 ? `${formatCount(track.playCount)}播放` : '', formatPubDate(track.pubdate)]}
+            title={formatFullDate(track.pubdate)}
+          />
         </div>
         <TrackActions track={track} size={16} />
       </div>
     </motion.article>
+  )
+}
+
+/**
+ * 卡片 / 列表的信息栏：UP主名过长时只截断名字，播放量与日期始终完整显示。
+ */
+export function MetaLine({ primary, extras = [], title }: { primary: React.ReactNode; extras?: string[]; title?: string }) {
+  const visible = extras.filter(Boolean)
+  return (
+    <p className="am-meta" title={title || undefined}>
+      <span className="am-meta__primary">{primary}</span>
+      {visible.map((text) => (
+        <span key={text} className="am-meta__extra">{' · '}{text}</span>
+      ))}
+    </p>
   )
 }
 
@@ -167,7 +187,7 @@ export function TrackListRow({
       </div>
       <div className="am-track-row__main">
         <h3>{track.title}</h3>
-        <p>{track.artist}</p>
+        <MetaLine primary={track.artist} extras={[formatPubDate(track.pubdate)]} title={formatFullDate(track.pubdate)} />
       </div>
       <span className="am-track-row__duration">{formatDuration(track.duration)}</span>
       <div className="am-track-row__actions">
@@ -181,10 +201,12 @@ export function EmptyLibrary({
   icon,
   title,
   subtitle,
+  action,
 }: {
   icon?: React.ReactNode
   title: string
   subtitle: string
+  action?: React.ReactNode
 }) {
   return (
     <motion.div
@@ -196,6 +218,7 @@ export function EmptyLibrary({
       <div>{icon || <Music size={38} />}</div>
       <h2>{title}</h2>
       <p>{subtitle}</p>
+      {action && <div className="am-empty__action">{action}</div>}
     </motion.div>
   )
 }

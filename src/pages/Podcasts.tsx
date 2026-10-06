@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, Play, Podcast, RefreshCw, Radio } from 'lucide-react'
+import { Loader2, LogIn, Play, Podcast, RefreshCw, Radio } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { RELAXED_SCROLL_REQUEST_GATE, useRequestGate, type RequestGateSource } from '@/hooks/useRequestGate'
 import { getFollowingDynamicVideos, type DynamicVideo } from '@/services/biliDynamics'
@@ -31,6 +32,7 @@ function dynamicVideoToTrack(video: DynamicVideo): Track {
     aid: video.aid,
     cid: video.cid,
     playCount: video.playCount,
+    pubdate: video.publishedAt || undefined,
     isLiked: false,
   }
 }
@@ -49,10 +51,13 @@ export default function Podcasts() {
   const loadingMoreRef = useRef(false)
   const requestGate = useRequestGate(RELAXED_SCROLL_REQUEST_GATE)
   const player = usePlayer()
+  const { isLoggedIn, setShowLogin } = useAuth()
 
+  // 登录状态变化（如在本页登录）后重新拉取关注动态
   useEffect(() => {
     loadVideos()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn])
 
   async function loadVideos() {
     setLoading(true)
@@ -84,7 +89,7 @@ export default function Podcasts() {
       const targetDateKey = selectedDateKey
       const shouldChaseDate = targetDateKey !== dateOptions[0].key
       let nextOffset = offset
-      let nextHasMore = hasMore
+      let nextHasMore: boolean = hasMore
       let loadedPages = 0
       const loadedVideos: DynamicVideo[] = []
 
@@ -167,9 +172,29 @@ export default function Podcasts() {
       {loading ? (
         <div className="am-loading"><Loader2 size={30} className="spin" /></div>
       ) : error ? (
-        <EmptyLibrary icon={<RefreshCw size={38} />} title="加载失败" subtitle={error} />
+        <EmptyLibrary
+          icon={<RefreshCw size={38} />}
+          title="加载失败"
+          subtitle={error}
+          action={(
+            <ActionButton onClick={loadVideos} tone="subtle">
+              <RefreshCw size={16} />
+              重试
+            </ActionButton>
+          )}
+        />
       ) : videos.length === 0 ? (
-        <EmptyLibrary icon={<Radio size={38} />} title="暂无动态视频" subtitle="登录后，这里会显示你关注的人发布的视频动态。" />
+        <EmptyLibrary
+          icon={<Radio size={38} />}
+          title="暂无动态视频"
+          subtitle={isLoggedIn ? '你关注的人最近还没有发布视频动态。' : '登录后，这里会显示你关注的人发布的视频动态。'}
+          action={isLoggedIn ? undefined : (
+            <ActionButton onClick={() => setShowLogin(true)}>
+              <LogIn size={16} />
+              登录账号
+            </ActionButton>
+          )}
+        />
       ) : (
         <>
           <div className="podcasts-date-filter" aria-label="选择动态日期">

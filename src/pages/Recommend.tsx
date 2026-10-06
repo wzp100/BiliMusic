@@ -3,6 +3,7 @@ import { Flame, Loader2, Play, RefreshCw, Sparkles } from 'lucide-react'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { getMusicCenterRank, getNewSongs, type MusicSong } from '@/services/biliMusic'
 import type { Track } from '@/types'
+import { parseDateToSeconds } from '@/utils/format'
 import {
   ActionButton,
   EmptyLibrary,
@@ -28,6 +29,7 @@ function songToTrack(s: MusicSong): Track {
     aid: s.aid,
     cid: s.cid,
     playCount: 0,
+    pubdate: parseDateToSeconds(s.publishTime),
     isLiked: false,
   }
 }
@@ -97,7 +99,17 @@ export default function Recommend() {
       {loading ? (
         <div className="am-loading"><Loader2 size={30} className="spin" /></div>
       ) : error ? (
-        <EmptyLibrary icon={<RefreshCw size={38} />} title="加载失败" subtitle={error} />
+        <EmptyLibrary
+          icon={<RefreshCw size={38} />}
+          title="加载失败"
+          subtitle={error}
+          action={(
+            <ActionButton onClick={loadAll} tone="subtle">
+              <RefreshCw size={16} />
+              重试
+            </ActionButton>
+          )}
+        />
       ) : (
         <>
           <MusicSection title="新歌速递" icon={<Sparkles size={22} />}>

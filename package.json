@@ -64,7 +64,8 @@
     },
     "files": [
       "dist/**/*",
-      "dist-electron/**/*"
+      "dist-electron/**/*",
+      "!node_modules/@capacitor/**"
     ],
     "win": {
       "target": "nsis",

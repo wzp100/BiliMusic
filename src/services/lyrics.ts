@@ -369,7 +369,14 @@ function writeCache(map: Record<string, CacheEntry>): void {
   }
 }
 
-function lyricCacheKey(track: Track): string {
+/** 手动更换歌词后派发（detail 为 lyricCacheKey），让其他 useLyrics 实例（如桌面歌词）同步刷新 */
+export const LYRICS_CHANGED_EVENT = 'bilimusic:lyrics-changed'
+
+function notifyLyricsChanged(cacheKey: string): void {
+  window.dispatchEvent(new CustomEvent(LYRICS_CHANGED_EVENT, { detail: cacheKey }))
+}
+
+export function lyricCacheKey(track: Track): string {
   return [
     track.id || track.bvid || '',
     track.bvid || '',
@@ -470,6 +477,7 @@ export async function chooseOfficialSubtitle(track: Track, subtitleId: string): 
   const cleanedResult = cleanLyricResult(result)
   if (!hasLyricContent(cleanedResult) || isPlaceholderSubtitle(cleanedResult)) return null
   cacheOk(lyricCacheKey(track), cleanedResult)
+  notifyLyricsChanged(lyricCacheKey(track))
   return cleanedResult
 }
 
@@ -486,5 +494,6 @@ export async function chooseLyricCandidate(track: Track, record: LyricCandidate)
   const cleanedResult = cleanLyricResult(result)
   if (!hasLyricContent(cleanedResult)) return null
   cacheOk(lyricCacheKey(track), cleanedResult)
+  notifyLyricsChanged(lyricCacheKey(track))
   return cleanedResult
 }

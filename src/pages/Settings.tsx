@@ -178,7 +178,7 @@ export default function Settings() {
           ) : (
             <ActionButton onClick={() => setShowLogin(true)}>
               <LogIn size={16} />
-              扫码登录
+              登录账号
             </ActionButton>
           )
         )}
@@ -225,6 +225,11 @@ export default function Settings() {
             <SettingsRow label="歌词显示" description="播放页自动显示歌词">
               <ToggleSwitch checked={settings.showLyrics} onChange={() => setAppSettings({ showLyrics: !settings.showLyrics })} />
             </SettingsRow>
+            {window.electronAPI?.desktopLyrics && (
+              <SettingsRow label="桌面歌词" description="在桌面悬浮显示当前歌词">
+                <ToggleSwitch checked={settings.desktopLyrics} onChange={() => setAppSettings({ desktopLyrics: !settings.desktopLyrics })} />
+              </SettingsRow>
+            )}
           </SettingsGroup>
 
           <SettingsGroup title="歌单迁移" icon={<FileDown size={20} />}>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Clock3, Loader2, Play, RefreshCw } from 'lucide-react'
+import { Clock3, Loader2, LogIn, Play, RefreshCw } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { RELAXED_SCROLL_REQUEST_GATE, useRequestGate, type RequestGateSource } from '@/hooks/useRequestGate'
 import {
@@ -32,6 +33,7 @@ export default function History() {
   const loadingMoreRef = useRef(false)
   const requestGate = useRequestGate(RELAXED_SCROLL_REQUEST_GATE)
   const player = usePlayer()
+  const { isLoggedIn, setShowLogin } = useAuth()
 
   const loadFirstPage = useCallback(async (force = false) => {
     setLoading(true)
@@ -50,9 +52,10 @@ export default function History() {
     }
   }, [])
 
+  // 登录状态变化（如在本页登录）后重新拉取历史记录
   useEffect(() => {
     loadFirstPage()
-  }, [loadFirstPage])
+  }, [loadFirstPage, isLoggedIn])
 
   const loadMore = useCallback(async (source: RequestGateSource = 'manual') => {
     if (!hasMore || loading || loadingMore || loadingMoreRef.current) return
@@ -127,9 +130,34 @@ export default function History() {
       {loading ? (
         <div className="am-loading"><Loader2 size={30} className="spin" /></div>
       ) : error ? (
-        <EmptyLibrary icon={<RefreshCw size={38} />} title="加载失败" subtitle={error} />
+        <EmptyLibrary
+          icon={<RefreshCw size={38} />}
+          title="加载失败"
+          subtitle={error}
+          action={isLoggedIn ? (
+            <ActionButton onClick={() => loadFirstPage(true)} tone="subtle">
+              <RefreshCw size={16} />
+              重试
+            </ActionButton>
+          ) : (
+            <ActionButton onClick={() => setShowLogin(true)}>
+              <LogIn size={16} />
+              登录账号
+            </ActionButton>
+          )}
+        />
       ) : tracks.length === 0 ? (
-        <EmptyLibrary icon={<Clock3 size={38} />} title="暂无历史记录" subtitle="登录 B站账号后，这里会显示官方历史记录。" />
+        <EmptyLibrary
+          icon={<Clock3 size={38} />}
+          title="暂无历史记录"
+          subtitle={isLoggedIn ? '你的 B站账号还没有观看记录。' : '登录 B站账号后，这里会显示官方历史记录。'}
+          action={isLoggedIn ? undefined : (
+            <ActionButton onClick={() => setShowLogin(true)}>
+              <LogIn size={16} />
+              登录账号
+            </ActionButton>
+          )}
+        />
       ) : (
         <>
           <MusicSection title="B站官方历史" icon={<Clock3 size={22} />}>

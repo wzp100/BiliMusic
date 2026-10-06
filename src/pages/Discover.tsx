@@ -33,6 +33,7 @@ function videoToTrack(video: VideoInfo): Track {
     aid: video.aid,
     cid: video.cid,
     playCount: video.stat?.view || 0,
+    pubdate: video.pubdate,
     isLiked: false,
   }
 }
@@ -92,10 +93,16 @@ export default function Discover() {
     setError(null)
     requestGate.reset()
     try {
-      const [featured, rank] = await Promise.all([
+      // 两个分区互不依赖：任一失败仍展示另一个，全部失败才显示错误页
+      const [featuredResult, rankResult] = await Promise.allSettled([
         getMusicChannelRecommendations(1, FEATURED_PAGE_SIZE),
         getMusicRanking(),
       ])
+      if (featuredResult.status === 'rejected' && rankResult.status === 'rejected') {
+        throw rankResult.reason
+      }
+      const featured = featuredResult.status === 'fulfilled' ? featuredResult.value : []
+      const rank = rankResult.status === 'fulfilled' ? rankResult.value : []
       const [featuredWithAudio, rankWithAudio] = await Promise.all([
         preloadAudio(featured, 6),
         preloadAudio(rank, 6),
@@ -106,7 +113,7 @@ export default function Discover() {
       setMoreError('')
       setRankTracks(rankWithAudio)
     } catch (e: any) {
-      setError(e.message || '加载失败')
+      setError(friendlyLoadError(e))
     } finally {
       setLoading(false)
     }
@@ -194,9 +201,16 @@ export default function Discover() {
           icon={<RefreshCw size={38} />}
           title="加载失败"
           subtitle={error}
+          action={(
+            <ActionButton onClick={loadMusicRanking} tone="subtle">
+              <RefreshCw size={16} />
+              重试
+            </ActionButton>
+          )}
         />
       ) : (
         <>
+          {list.length > 0 && (
           <MusicSection title="热门排行榜" icon={<Disc3 size={22} />}>
             <TrackList>
               {list.map((video, index) => {
@@ -214,6 +228,7 @@ export default function Discover() {
               })}
             </TrackList>
           </MusicSection>
+          )}
 
           {featuredTracks.length > 0 && (
             <div className="uniform-card-grid">
@@ -250,6 +265,14 @@ export default function Discover() {
       )}
     </MusicPageShell>
   )
+}
+
+// B站风控（-352 / HTTP 412）或网络异常时给出可理解的提示，而不是原始接口报错
+function friendlyLoadError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error || '')
+  if (/-352|412|风控/.test(message)) return 'B站暂时拦截了请求（风控），请稍后重试；登录账号后通常会恢复。'
+  if (/Failed to fetch|NetworkError|ERR_/i.test(message)) return '网络连接失败，请检查网络后重试。'
+  return message || '加载失败，请稍后重试。'
 }
 
 function getUniqueIncomingVideos(current: VideoInfo[], incoming: VideoInfo[]): VideoInfo[] {

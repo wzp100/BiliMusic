@@ -65,6 +65,26 @@ const PlayerProgressContext = createContext<PlayerProgress | null>(null)
 const PLAYER_STATE_KEY = 'bilimusic_player_state'
 const SILENT_AUDIO_URL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='
 
+// B站音频直链带 deadline（Unix 秒，约 2 小时有效）。预取或持久化下来的链接过期后会 403，
+// 必须丢弃并重新解析，否则恢复的队列 / 首页预取的曲目会静默播放失败。
+function isAudioUrlFresh(url: string | undefined): boolean {
+  if (!url || url.startsWith('data:') || url.startsWith('blob:')) return Boolean(url)
+  try {
+    const deadline = Number(new URL(url).searchParams.get('deadline'))
+    if (!deadline) return true
+    return deadline * 1000 - Date.now() > 60_000
+  } catch {
+    return true
+  }
+}
+
+// 持久化时不保存音频直链：重启后必然过期，留着只会造成首次播放失败
+function stripAudioUrl(track: Track): Track {
+  if (!track.audioUrl) return track
+  const { audioUrl: _url, ...rest } = track
+  return rest
+}
+
 function isExpectedPlayInterruption(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
@@ -97,8 +117,8 @@ function loadPersistedPlayerState(): PersistedPlayerState {
     return {
       ...fallback,
       ...parsed,
-      currentTrack: parsed.currentTrack || null,
-      queue,
+      currentTrack: parsed.currentTrack ? stripAudioUrl(parsed.currentTrack) : null,
+      queue: queue.map(stripAudioUrl),
       progress: Math.max(0, Number(parsed.progress || 0)),
       duration: Math.max(0, Number(parsed.duration || 0)),
       volume: Math.min(100, Math.max(0, Number(parsed.volume ?? fallback.volume))),
@@ -161,6 +181,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Track[]>(() => restoredRef.current.queue)
   const [loadingAudio, setLoadingAudio] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const audioRetryIdRef = useRef<string | null>(null)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const shuffledQueueRef = useRef<Track[]>([])
@@ -219,7 +241,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const playResolvedAudio = useCallback((track: Track): boolean => {
     const audio = audioRef.current
-    if (!audio || !track.audioUrl) return false
+    if (!audio || !track.audioUrl || !isAudioUrlFresh(track.audioUrl)) return false
     applyAudioOutputState(audio)
     audio.src = track.audioUrl
     audio.currentTime = 0
@@ -245,18 +267,36 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onDuration = () => setDuration(audio.duration || 0)
     const onEnded = () => { /* handled in playTrack */ }
     const onError = () => {
+      const src = audio.getAttribute('src') || ''
+      // 清空 src / 静音解锁音频触发的 error 不是真实的播放失败
+      if (!src || src === SILENT_AUDIO_URL) return
+      const track = currentTrackRef.current
+      // 直链失效（403 / 过期）时对同一首曲目重新解析一次，仍失败再停止
+      if (track && audioRetryIdRef.current !== track.id) {
+        audioRetryIdRef.current = track.id
+        console.warn('[BiliMusic] audio source failed, re-resolving once', audio.error)
+        setCurrentTrack(prev => prev && prev.id === track.id ? stripAudioUrl(prev) : prev)
+        setQueue(prev => prev.map(t => t.id === track.id ? stripAudioUrl(t) : t))
+        setReloadNonce(n => n + 1)
+        return
+      }
       console.error('[BiliMusic] audio element error', audio.error)
       setLoadingAudio(false)
       setIsPlaying(false)
       setDuration(0)
     }
 
+    // 成功出声后允许同一首曲目再次触发一次失效重试
+    const onPlaying = () => { audioRetryIdRef.current = null }
+
+    audio.addEventListener('playing', onPlaying)
     audio.addEventListener('timeupdate', onTimeUpdate)
     audio.addEventListener('loadedmetadata', onDuration)
     audio.addEventListener('ended', onEnded)
     audio.addEventListener('error', onError)
 
     return () => {
+      audio.removeEventListener('playing', onPlaying)
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onDuration)
       audio.removeEventListener('ended', onEnded)
@@ -346,7 +386,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const fallback = currentTrack!.aid && currentTrack!.cid
           ? { aid: currentTrack!.aid, cid: currentTrack!.cid }
           : undefined
-        const source = currentTrack!.audioUrl
+        const source = currentTrack!.audioUrl && isAudioUrlFresh(currentTrack!.audioUrl)
           ? {
             audioUrl: currentTrack!.audioUrl,
             duration: currentTrack!.duration,
@@ -397,7 +437,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     loadAndPlay()
     return () => { cancelled = true }
-  }, [applyAudioOutputState, currentTrack?.id, currentTrack?.bvid])
+    // reloadNonce：音频加载出错时强制重新解析直链
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applyAudioOutputState, currentTrack?.id, currentTrack?.bvid, reloadNonce])
 
   // ended 事件
   useEffect(() => {
@@ -408,7 +450,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [handleTrackEnd])
 
   const play = useCallback((track: Track) => {
-    unlockAudioForGesture(!track.audioUrl)
+    unlockAudioForGesture(!isAudioUrlFresh(track.audioUrl))
     playResolvedAudio(track)
     shouldAutoplayRef.current = true
     setCurrentTrack(track)
@@ -467,7 +509,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       ? 0 : currentIndexRef.current + 1
     currentIndexRef.current = nextIdx
     shouldAutoplayRef.current = true
-    unlockAudioForGesture(!displayQueue[nextIdx].audioUrl)
+    unlockAudioForGesture(!isAudioUrlFresh(displayQueue[nextIdx].audioUrl))
     playResolvedAudio(displayQueue[nextIdx])
     setCurrentTrack(displayQueue[nextIdx])
     setProgress(0)
@@ -482,7 +524,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       ? displayQueue.length - 1 : currentIndexRef.current - 1
     currentIndexRef.current = prevIdx
     shouldAutoplayRef.current = true
-    unlockAudioForGesture(!displayQueue[prevIdx].audioUrl)
+    unlockAudioForGesture(!isAudioUrlFresh(displayQueue[prevIdx].audioUrl))
     playResolvedAudio(displayQueue[prevIdx])
     setCurrentTrack(displayQueue[prevIdx])
     setProgress(0)
@@ -582,8 +624,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         return Boolean(candidate.bvid === track.bvid && candidate.cid && track.cid && String(candidate.cid) === String(track.cid))
       }
       setCurrentTrack(prev => {
+        if (!prev) return prev
         if (matchesExactTrack(prev)) return { ...prev, ...metadata }
-        if (!track.cid && prev?.bvid === track.bvid) return { ...prev, ...metadata }
+        if (!track.cid && prev.bvid === track.bvid) return { ...prev, ...metadata }
         return prev
       })
       setQueue(prev => prev.map(t => matchesExactTrack(t) ? { ...t, ...metadata } : t))
@@ -598,7 +641,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // 立即播放：把曲目置于队列首位并播放（点击歌曲的默认行为）
   const playNow = useCallback((track: Track) => {
-    unlockAudioForGesture(!track.audioUrl)
+    unlockAudioForGesture(!isAudioUrlFresh(track.audioUrl))
     playResolvedAudio(track)
     shouldAutoplayRef.current = true
     setQueue(prev => [track, ...prev.filter(t => t.id !== track.id)])
@@ -653,7 +696,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const synced = tracks.map(t => ({ ...t, isLiked: favIds.has(t.id) }))
     setQueue(synced)
     shouldAutoplayRef.current = true
-    unlockAudioForGesture(!synced[0].audioUrl)
+    unlockAudioForGesture(!isAudioUrlFresh(synced[0].audioUrl))
     playResolvedAudio(synced[0])
     setCurrentTrack(synced[0])
     currentIndexRef.current = 0
@@ -667,7 +710,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (index < 0 || index >= displayQueue.length) return
     currentIndexRef.current = index
     shouldAutoplayRef.current = true
-    unlockAudioForGesture(!displayQueue[index].audioUrl)
+    unlockAudioForGesture(!isAudioUrlFresh(displayQueue[index].audioUrl))
     playResolvedAudio(displayQueue[index])
     setCurrentTrack(displayQueue[index])
     setProgress(0)
@@ -714,12 +757,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     currentIndexRef.current = index >= 0 ? index : 0
   }, [currentTrack?.id, isShuffled, queue])
 
-  useEffect(() => {
+  // 播放状态持久化：进度每秒变化约 4 次，整队列 JSON 写入成本高，进度只节流保存；
+  // 其余状态变化立即保存，窗口关闭 / 隐藏时再补存一次最新进度。
+  const persistSnapshotRef = useRef<() => void>(() => {})
+  const lastPersistRef = useRef(0)
+  persistSnapshotRef.current = () => {
     try {
       const state: PersistedPlayerState = {
-        currentTrack,
-        queue,
-        progress,
+        currentTrack: currentTrack ? stripAudioUrl(currentTrack) : null,
+        queue: queue.map(stripAudioUrl),
+        progress: progressRef.current,
         duration,
         volume,
         isMuted,
@@ -729,10 +776,32 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         currentIndex: currentIndexRef.current,
       }
       localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify(state))
+      lastPersistRef.current = Date.now()
     } catch {
       // ignore persistence failures
     }
-  }, [currentTrack, duration, isMuted, isPlaying, isShuffled, progress, queue, repeatMode, volume])
+  }
+
+  useEffect(() => {
+    persistSnapshotRef.current()
+  }, [currentTrack, duration, isMuted, isShuffled, queue, repeatMode, volume])
+
+  useEffect(() => {
+    if (Date.now() - lastPersistRef.current >= 5000) persistSnapshotRef.current()
+  }, [progress])
+
+  useEffect(() => {
+    const flush = () => persistSnapshotRef.current()
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('beforeunload', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('beforeunload', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
 
   useEffect(() => {
     const pushTrayState = () => window.electronAPI?.updateTrayPlayerState?.({
