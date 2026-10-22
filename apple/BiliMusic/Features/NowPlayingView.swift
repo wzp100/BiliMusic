@@ -10,11 +10,16 @@ struct NowPlayingView: View {
     @State private var lyrics: LyricResult?
     @State private var lyricStatus: LyricStatus = .idle
     @State private var showQueue = false
-    @State private var showLyrics = true
     @State private var showComments = false
     @State private var showSubtitlePicker = false
     @State private var subtitleOptions: [OfficialSubtitleOption] = []
     @State private var candidateSheet = false
+
+    private enum NowPlayingMode {
+        case cover, lyrics
+    }
+
+    @State private var mode: NowPlayingMode = .cover
 
     private var track: Track? { player.currentTrack }
 
@@ -31,8 +36,9 @@ struct NowPlayingView: View {
                             regularLayout(track, size: proxy.size)
                         }
                     }
-                    .padding(26)
                 }
+                    .padding(.horizontal, 26)
+                    .padding(.vertical, 30)
             } else {
                 ZStack {
                     background
@@ -96,10 +102,14 @@ struct NowPlayingView: View {
 
             if track != nil {
                 HStack(spacing: 8) {
-                    topButton(showLyrics ? "text.alignleft" : "text.alignleft", active: showLyrics) {
-                        withAnimation(Motion.snappy) { showLyrics.toggle() }
+                    topButton("text.alignleft", active: mode == .lyrics) {
+                        withAnimation(Motion.snappy) {
+                            mode = mode == .lyrics ? .cover : .lyrics
+                        }
                     }
+                    .accessibilityIdentifier("nowPlaying.lyrics")
                     topButton("list.bullet", active: showQueue) { showQueue.toggle() }
+                        .accessibilityIdentifier("nowPlaying.queue")
                     topButton("bubble.left.and.bubble.right", active: showComments) { showComments.toggle() }
                     topButton("captions.bubble") { openSubtitlePicker() }
                 }
@@ -144,14 +154,16 @@ struct NowPlayingView: View {
             } else {
                 lyricsPanel
                     .frame(maxWidth: .infinity)
-                    .opacity(showLyrics ? 1 : 0)
-                    .allowsHitTesting(showLyrics)
+                    .opacity(mode == .lyrics ? 1 : 0)
+                    .allowsHitTesting(mode == .lyrics)
             }
         }
         .padding(.top, 54)
         .sheet(isPresented: $showComments) {
             CommentsSheet(track: track)
+                #if os(macOS)
                 .frame(minWidth: 520, minHeight: 480)
+                #endif
         }
         .sheet(isPresented: $showSubtitlePicker) {
             SubtitlePicker(options: subtitleOptions) { option in
@@ -163,41 +175,54 @@ struct NowPlayingView: View {
     }
 
     private func compactLayout(_ track: Track, size: CGSize) -> some View {
-        VStack(spacing: 14) {
-            ArtworkView(
-                url: track.coverUrl,
-                size: max(120, min(max(size.width - 152, 0), 250)),
-                cornerRadius: 18
-            )
+        VStack(spacing: 16) {
+            if mode == .cover {
+                ArtworkView(
+                    url: track.coverUrl,
+                    size: max(120, min(
+                        max(size.width - 132, 0),
+                        250,
+                        max(size.height - 390, 140)
+                    )),
+                    cornerRadius: 24
+                )
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
+            } else {
+                lyricsPanel
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+            }
+
             VStack(spacing: 4) {
                 Text(track.title)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: mode == .cover ? 21 : 18, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                 Text(track.artist)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
             }
             transport(track)
-                .frame(maxWidth: 360)
-            if showLyrics {
-                lyricsPanel
-                    .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity)
-            }
+                .frame(maxWidth: 380)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 24)
-        .padding(.top, 48)
-        .padding(.bottom, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 16)
+        .animation(Motion.snappy, value: mode)
         .sheet(isPresented: $showQueue) {
             QueueSheet()
                 .environmentObject(player)
+                #if os(macOS)
                 .frame(minWidth: 480, minHeight: 520)
+                #endif
         }
         .sheet(isPresented: $showComments) {
             CommentsSheet(track: track)
+                #if os(macOS)
                 .frame(minWidth: 480, minHeight: 480)
+                #endif
         }
     }
 
@@ -214,6 +239,7 @@ struct NowPlayingView: View {
                     in: 0...max(player.duration, 1)
                 )
                 .tint(.white)
+                .controlSize(.extraLarge)
                 .disabled(player.duration <= 0)
                 .accessibilityIdentifier("nowPlaying.progress")
 
@@ -225,7 +251,7 @@ struct NowPlayingView: View {
                 .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
             }
-            .frame(maxWidth: 320)
+            .frame(maxWidth: 360)
 
             HStack(spacing: 22) {
                 Button { player.toggleShuffled() } label: {
@@ -271,7 +297,7 @@ struct NowPlayingView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .frame(maxWidth: 300)
+            .frame(maxWidth: 340)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(.white)
             .padding(.horizontal, 4)
@@ -299,7 +325,7 @@ struct NowPlayingView: View {
                         in: 0...1
                     )
                     .tint(.white.opacity(0.8))
-                    .frame(width: 96)
+                    .frame(maxWidth: .infinity)
                 }
 
                 Spacer()
@@ -312,7 +338,7 @@ struct NowPlayingView: View {
                     }
                 }
             }
-            .frame(maxWidth: 320)
+            .frame(maxWidth: 380)
             .font(.system(size: 14))
 
             if let output = player.engine.outputDescription {
@@ -345,16 +371,18 @@ struct NowPlayingView: View {
 
     private var lyricsPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("歌词")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-                Spacer()
-                if let lyrics, !lyrics.trackName.isEmpty {
-                    Text("\(lyrics.trackName) · \(lyrics.artistName)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.45))
-                        .lineLimit(1)
+            if horizontalSizeClass != .compact {
+                HStack {
+                    Text("歌词")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                    Spacer()
+                    if let lyrics, !lyrics.trackName.isEmpty {
+                        Text("\(lyrics.trackName) · \(lyrics.artistName)")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.45))
+                            .lineLimit(1)
+                    }
                 }
             }
 
@@ -390,6 +418,12 @@ struct NowPlayingView: View {
                         player.seek(to: time)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if !lyrics.synced {
+                        Text("该版本没有逐行时间轴")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.5))
+                            .frame(maxWidth: .infinity)
+                    }
                 } else {
                     Spacer()
                 }
@@ -402,7 +436,9 @@ struct NowPlayingView: View {
                 lyricStatus = result?.synced == true ? .ok : .unsynced
                 candidateSheet = false
             }
+            #if os(macOS)
             .frame(minWidth: 460, minHeight: 420)
+            #endif
         }
     }
 

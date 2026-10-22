@@ -15,6 +15,34 @@ struct PodcastsView: View {
     @State private var error: String?
     @State private var hasMore = false
     @State private var offset = ""
+    @State private var selectedDateKey = PodcastDateFilter.today.dateKey
+
+    private enum PodcastDateFilter: String, CaseIterable, Identifiable {
+        case today = "今天"
+        case yesterday = "昨天"
+        case dayBeforeYesterday = "前天"
+
+        var id: String { rawValue }
+
+        var dateKey: String {
+            let calendar = Calendar.current
+            let offset: Int
+            switch self {
+            case .today: offset = 0
+            case .yesterday: offset = 1
+            case .dayBeforeYesterday: offset = 2
+            }
+            let date = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: Date())) ?? Date()
+            return Self.key(for: date)
+        }
+
+        static func key(for date: Date) -> String {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            formatter.locale = Locale(identifier: "zh_CN")
+            return formatter.string(from: date)
+        }
+    }
 
     private let columns = [GridItem(.adaptive(minimum: 190, maximum: 250), spacing: 18)]
 
@@ -24,13 +52,13 @@ struct PodcastsView: View {
                 eyebrow: "Following",
                 title: "播客",
                 subtitle: auth.isLoggedIn
-                    ? "关注 UP 主的最新投稿，按时间自然铺开。"
+                    ? "关注 UP 主的最新投稿，像播客一样按日期连续收听。"
                     : "登录 B站后，可在这里追踪关注 UP 主的最新内容。",
                 image: videos.first?.coverUrl,
                 tone: .purple,
                 action: videos.isEmpty ? nil : AnyView(
-                    ActionButton(title: "播放全部", systemImage: "play.fill") {
-                        player.playAll(videos.map(\.track))
+                    ActionButton(title: "播放动态", systemImage: "play.fill") {
+                        player.playAll(visibleVideos.map(\.track))
                     }
                 )
             )
@@ -57,6 +85,49 @@ struct PodcastsView: View {
                     message: "关注一些音乐 UP 主后，他们的新投稿会出现在这里。"
                 )
             } else {
+                if visibleVideos.isEmpty {
+                    EmptyStateView(
+                        systemImage: "calendar.badge.exclamationmark",
+                        title: "该日期暂无动态",
+                        message: hasMore ? "正在继续加载更早的动态。" : "可以切换日期，或稍后刷新。"
+                    )
+                        .overlay(alignment: .topTrailing) {
+                            if loadingMore {
+                                ProgressView().controlSize(.small).padding(8)
+                            }
+                        }
+                }
+
+                HStack(spacing: 8) {
+                    ForEach(PodcastDateFilter.allCases) { filter in
+                        Button {
+                            selectedDateKey = filter.dateKey
+                            if videosByDateKey[filter.dateKey] == nil {
+                                Task { await loadUntil(dateKey: filter.dateKey) }
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(filter.rawValue)
+                                    .font(.system(size: 12, weight: .semibold))
+                                Text(filter.dateKey)
+                                    .font(.system(size: 9.5).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .glassSurface(
+                            cornerRadius: 12,
+                            tint: selectedDateKey == filter.dateKey ? BiliTheme.primary.opacity(0.22) : nil,
+                            interactive: true
+                        )
+                        .accessibilityIdentifier("podcasts.filter.\(filter.rawValue)")
+                    }
+                    Spacer(minLength: 0)
+                }
+
                 ForEach(groupedByDay, id: \.key) { group in
                     MusicSection(title: group.key, systemImage: "calendar") {
                         LazyVGrid(columns: columns, spacing: 18) {
@@ -78,7 +149,7 @@ struct PodcastsView: View {
                         if loadingMore {
                             ProgressView().controlSize(.small)
                         } else {
-                            ActionButton(title: "加载更多", tone: .subtle) {
+                            ActionButton(title: "获取更多", tone: .subtle) {
                                 Task { await load(reset: false) }
                             }
                         }
@@ -95,19 +166,20 @@ struct PodcastsView: View {
         }
     }
 
-    private var groupedByDay: [(key: String, videos: [DynamicVideo])] {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "M月d日"
-        formatter.locale = Locale(identifier: "zh_CN")
+    private var visibleVideos: [DynamicVideo] {
+        videosByDateKey[selectedDateKey] ?? []
+    }
 
+    private var videosByDateKey: [String: [DynamicVideo]] {
+        Dictionary(grouping: videos) { video in
+            video.dateKey
+        }
+    }
+
+    private var groupedByDay: [(key: String, videos: [DynamicVideo])] {
         var groups: [(key: String, videos: [DynamicVideo])] = []
-        for video in videos {
-            let key: String
-            if video.publishedAt > 0 {
-                key = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(video.publishedAt)))
-            } else {
-                key = "最近"
-            }
+        for video in visibleVideos {
+            let key = displayKey(for: video)
             if let index = groups.firstIndex(where: { $0.key == key }) {
                 groups[index].videos.append(video)
             } else {
@@ -115,6 +187,14 @@ struct PodcastsView: View {
             }
         }
         return groups
+    }
+
+    private func displayKey(for video: DynamicVideo) -> String {
+        guard video.publishedAt > 0 else { return "最近" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "M月d日"
+        formatter.locale = Locale(identifier: "zh_CN")
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(video.publishedAt)))
     }
 
     private func load(reset: Bool) async {
@@ -141,6 +221,27 @@ struct PodcastsView: View {
         }
         loading = false
         loadingMore = false
+    }
+
+    /// 选中更早日期时最多再拉取 6 页，避免用户面对空白筛选卡。
+    private func loadUntil(dateKey targetKey: String) async {
+        guard !loadingMore, hasMore, !offset.isEmpty else { return }
+        var loadedPages = 0
+        while loadedPages < 6, hasMore, !offset.isEmpty,
+              videosByDateKey[targetKey]?.isEmpty != false {
+            await load(reset: false)
+            loadedPages += 1
+        }
+    }
+}
+
+private extension DynamicVideo {
+    var dateKey: String {
+        guard publishedAt > 0 else { return "unknown" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.locale = Locale(identifier: "zh_CN")
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(publishedAt)))
     }
 }
 

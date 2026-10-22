@@ -40,6 +40,7 @@ struct SettingsView: View {
                     .frame(width: 260)
                 }
 
+                #if os(macOS)
                 Divider().opacity(0.4)
 
                 row("侧边栏") {
@@ -55,6 +56,7 @@ struct SettingsView: View {
                     .labelsHidden()
                     .frame(width: 260)
                 }
+                #endif
             }
 
             settingsCard(title: "播放", symbol: "play.circle.fill") {
@@ -107,6 +109,8 @@ struct SettingsView: View {
                     .labelsHidden()
                     .frame(width: 140)
                 }
+
+                #if os(macOS)
                 Divider().opacity(0.4)
                 row(
                     "下载目录",
@@ -123,7 +127,23 @@ struct SettingsView: View {
                         }
                     }
                 }
+                #endif
             }
+
+            #if os(iOS)
+            settingsCard(title: "下载目录", symbol: "folder.fill") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("下载文件保存在应用沙盒的 Documents/BiliMusic 目录。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    Text("系统允许用户在“文件”App 中管理该目录。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            #endif
 
             settingsCard(title: "WebDAV 同步", symbol: "arrow.triangle.2.circlepath") {
                 VStack(alignment: .leading, spacing: 9) {
@@ -255,6 +275,23 @@ struct SettingsView: View {
                     Text(platformName).foregroundStyle(.secondary)
                 }
             }
+
+            settingsCard(title: "播放性能", symbol: "gauge.with.needle") {
+                PlaybackPerformancePanel()
+                    .padding(.vertical, 12)
+            }
+
+            #if os(iOS)
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            } label: {
+                Label("打开系统设置", systemImage: "gearshape")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            #endif
         }
         .onAppear(perform: loadWebDAVFields)
         .onReceive(NotificationCenter.default.publisher(for: .biliSyncChanged)) { _ in
@@ -398,6 +435,58 @@ struct SettingsView: View {
             content()
         }
         .padding(.vertical, 11)
+    }
+}
+
+/// 起播链路指标。第一阶段只保留最近 20 次样本，便于真机判断缓冲瓶颈。
+struct PlaybackPerformancePanel: View {
+    @StateObject private var recorder = PlaybackLatencyRecorder.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            metricRow(title: "最近一次", value: latestText)
+            metricRow(title: "最近 10 次平均", value: averageText)
+
+            HStack {
+                Spacer()
+                Button("清除样本") { recorder.clear() }
+                    .buttonStyle(.bordered)
+                    .disabled(recorder.samples.isEmpty)
+            }
+        }
+    }
+
+    private var latestText: String {
+        guard let sample = recorder.latest else { return "播放一首歌后记录" }
+        return sampleText(sample)
+    }
+
+    private var averageText: String {
+        let average = recorder.last10Average
+        guard average.resolve != nil || average.ready != nil || average.firstProgress != nil else {
+            return "暂无样本"
+        }
+        return "解析 \(format(average.resolve)) · Ready \(format(average.ready)) · 首进度 \(format(average.firstProgress))"
+    }
+
+    private func sampleText(_ sample: PlaybackLatencySample) -> String {
+        "\(sample.sourceType) · 解析 \(format(sample.resolveMillis)) · Ready \(format(sample.readyMillis)) · 首进度 \(format(sample.firstProgressMillis))"
+    }
+
+    private func format(_ value: Int?) -> String {
+        value.map { "\($0) ms" } ?? "--"
+    }
+
+    private func metricRow(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 13))
+            Text(value)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -11,27 +11,43 @@ struct IOSRootView: View {
     @EnvironmentObject private var auth: AuthController
     @EnvironmentObject private var sync: SyncController
 
+    @State private var showingSearch = false
+    @State private var previousSelection: NavSection = .discover
+
     var body: some View {
         TabView(selection: $app.selection) {
-            DiscoverView()
-                .tabItem { Label("发现", systemImage: "house.fill") }
+            NavigationStack {
+                DiscoverView()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            homeMenu
+                        }
+                    }
+            }
+            .tabItem { Label("首页", systemImage: "house.fill") }
                 .tag(NavSection.discover)
 
-            RecommendView()
-                .tabItem { Label("推荐", systemImage: "sparkles") }
-                .tag(NavSection.recommend)
-
-            SearchView()
-                .tabItem { Label("搜索", systemImage: "magnifyingglass") }
-                .tag(NavSection.search)
+            NavigationStack {
+                PodcastsView()
+            }
+            .tabItem { Label("播客", systemImage: "dot.radiowaves.left.and.right") }
+                .tag(NavSection.podcasts)
 
             IOSLibraryView()
                 .tabItem { Label("资料库", systemImage: "square.stack.fill") }
                 .tag(NavSection.favorites)
 
-            CategoriesView()
-                .tabItem { Label("分类", systemImage: "square.grid.2x2.fill") }
+            NavigationStack {
+                CategoriesView()
+            }
+            .tabItem { Label("分类", systemImage: "square.grid.2x2.fill") }
                 .tag(NavSection.categories)
+
+            NavigationStack {
+                SettingsView()
+            }
+            .tabItem { Label("设置", systemImage: "gearshape") }
+                .tag(NavSection.settings)
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -44,6 +60,32 @@ struct IOSRootView: View {
                 .environmentObject(app)
                 .environmentObject(auth)
                 .environmentObject(sync)
+        }
+        .fullScreenCover(isPresented: $showingSearch) {
+            NavigationStack {
+                SearchView()
+                    .navigationTitle("搜索")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("完成") { showingSearch = false }
+                        }
+                    }
+            }
+        }
+        .onChange(of: app.selection) { _, selection in
+            // iOS 原生 TabView 超过 5 项会折叠进 More；桌面路由中的推荐映射到首页。
+            if selection == .recommend {
+                app.selection = .discover
+                return
+            }
+            if selection == .search {
+                showingSearch = true
+                app.selection = previousSelection
+            } else {
+                previousSelection = selection
+            }
         }
         .sheet(isPresented: $auth.showLogin) {
             LoginSheet().environmentObject(auth)
@@ -62,6 +104,26 @@ struct IOSRootView: View {
         }
         .animation(Motion.snappy, value: app.toast)
         .animation(Motion.snappy, value: player.toast)
+    }
+
+    private var homeMenu: some View {
+        Menu {
+            Button {
+                showingSearch = true
+            } label: {
+                Label("搜索", systemImage: "magnifyingglass")
+            }
+
+            Button {
+                app.selection = .recommend
+            } label: {
+                Label("音乐中心推荐", systemImage: "sparkles")
+            }
+        } label: {
+            Image(systemName: "magnifyingglass")
+        }
+        .accessibilityIdentifier("ios.home.search")
+        .accessibilityLabel("搜索和推荐")
     }
 }
 
@@ -128,31 +190,47 @@ struct IOSMiniPlayer: View {
     }
 }
 
-/// iOS 资料库：分段切换最近 / 喜欢 / 歌单 / 历史。
+/// iOS 资料库：分段切换最近 / 喜欢 / 歌单 / 历史 / 下载。
 struct IOSLibraryView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var auth: AuthController
     @State private var tab = 0
 
+    private enum LibraryTab: Int, CaseIterable {
+        case recent, favorites, playlists, history, downloads
+
+        var title: String {
+            switch self {
+            case .recent: "最近"
+            case .favorites: "喜欢"
+            case .playlists: "歌单"
+            case .history: "历史"
+            case .downloads: "下载"
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("", selection: $tab) {
-                    Text("最近").tag(0)
-                    Text("喜欢").tag(1)
-                    Text("歌单").tag(2)
-                    Text("历史").tag(3)
+                Picker("资料库分区", selection: $tab) {
+                    ForEach(LibraryTab.allCases, id: \.rawValue) { item in
+                        Text(item.title).tag(item.rawValue)
+                    }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
+                .accessibilityIdentifier("ios.library.segmented")
 
                 Group {
-                    switch tab {
-                    case 0: RecentView()
-                    case 1: FavoritesView()
-                    case 2: PlaylistsView()
-                    default: HistoryView()
+                    switch LibraryTab(rawValue: tab) {
+                    case .recent: RecentView()
+                    case .favorites: FavoritesView()
+                    case .playlists: PlaylistsView()
+                    case .history: HistoryView()
+                    case .downloads: DownloadsView()
+                    case nil: RecentView()
                     }
                 }
             }

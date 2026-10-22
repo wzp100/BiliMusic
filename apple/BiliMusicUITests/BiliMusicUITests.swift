@@ -101,18 +101,9 @@ final class BiliMusicUITests: XCTestCase {
         assertInsideScreen(discoverTitle)
         captureScreen(named: "DiscoverCompactLayout")
 
-        let recommendTab = app.descendants(matching: .any)
-            .matching(identifier: "推荐")
-            .firstMatch
-        XCTAssertTrue(recommendTab.waitForExistence(timeout: 10), "推荐标签页不存在")
-        recommendTab.tap()
-
-        let recommendSubtitle = app.staticTexts[
-            "来自 B站音乐中心的热歌与新歌，用更接近音乐应用的方式呈现。"
-        ]
-        XCTAssertTrue(recommendSubtitle.waitForExistence(timeout: 20), "推荐页 Hero 未加载")
-        assertInsideScreen(recommendSubtitle)
-        captureScreen(named: "RecommendCompactLayout")
+        let homeSearch = app.buttons["ios.home.search"]
+        XCTAssertTrue(homeSearch.waitForExistence(timeout: 10), "首页搜索入口不存在")
+        assertInsideScreen(homeSearch)
 
         let libraryTab = app.descendants(matching: .any)
             .matching(identifier: "资料库")
@@ -124,6 +115,47 @@ final class BiliMusicUITests: XCTestCase {
         XCTAssertTrue(libraryTitle.waitForExistence(timeout: 20), "资料库 Hero 未加载")
         assertInsideScreen(libraryTitle)
         captureScreen(named: "LibraryCompactLayout")
+
+        let podcastsTab = app.descendants(matching: .any)
+            .matching(identifier: "播客")
+            .firstMatch
+        XCTAssertTrue(podcastsTab.waitForExistence(timeout: 10), "播客标签页不存在")
+        podcastsTab.tap()
+
+        // 模拟器没有 B站登录态；登录态下再验证日期筛选，未登录时必须看到登录入口。
+        let todayFilter = app.buttons["podcasts.filter.今天"]
+        if todayFilter.waitForExistence(timeout: 5) {
+            assertInsideScreen(todayFilter)
+            let yesterdayFilter = app.buttons["podcasts.filter.昨天"]
+            XCTAssertTrue(yesterdayFilter.waitForExistence(timeout: 10), "昨天筛选不存在")
+            yesterdayFilter.tap()
+            captureScreen(named: "PodcastsYesterdayFilter")
+        } else {
+            let loginPrompt = app.staticTexts["需要登录"]
+            XCTAssertTrue(loginPrompt.waitForExistence(timeout: 20), "播客页既无筛选也无登录空态")
+            assertInsideScreen(loginPrompt)
+        }
+
+        let categoriesTab = app.descendants(matching: .any)
+            .matching(identifier: "分类")
+            .firstMatch
+        XCTAssertTrue(categoriesTab.waitForExistence(timeout: 10), "分类标签页不存在")
+        categoriesTab.tap()
+
+        let categoriesTitle = app.staticTexts["音乐分类"]
+        XCTAssertTrue(categoriesTitle.waitForExistence(timeout: 20), "分类页未加载")
+        assertInsideScreen(categoriesTitle)
+
+        let settingsTab = app.descendants(matching: .any)
+            .matching(identifier: "设置")
+            .firstMatch
+        XCTAssertTrue(settingsTab.waitForExistence(timeout: 10), "设置标签页不存在")
+        settingsTab.tap()
+
+        let settingsTitle = app.staticTexts["设置"]
+        XCTAssertTrue(settingsTitle.waitForExistence(timeout: 20), "设置页未加载")
+        assertInsideScreen(settingsTitle)
+        captureScreen(named: "SettingsCompactLayout")
     }
 
     private func assertInsideScreen(

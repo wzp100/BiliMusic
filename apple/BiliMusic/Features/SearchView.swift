@@ -148,7 +148,9 @@ struct SearchView: View {
             ArtistSpaceView(user: user)
                 .environmentObject(player)
                 .environmentObject(app)
+                #if os(macOS)
                 .frame(minWidth: 640, minHeight: 560)
+                #endif
         }
     }
 
