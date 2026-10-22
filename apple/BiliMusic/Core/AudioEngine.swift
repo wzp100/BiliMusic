@@ -118,6 +118,7 @@ final class AudioEngine: NSObject, ObservableObject, @unchecked Sendable {
                 switch item.status {
                 case .readyToPlay:
                     self.isLoading = false
+                    PlaybackLatencyRecorder.shared.noteReady()
                     let assetDuration = item.duration.seconds
                     if assetDuration.isFinite, assetDuration > 0 {
                         self.duration = assetDuration
@@ -143,6 +144,8 @@ final class AudioEngine: NSObject, ObservableObject, @unchecked Sendable {
         }
 
         player.replaceCurrentItem(with: item)
+        // 音频起播优先级高于下载完整文件；缓冲上限交给 preferredForwardBufferDuration。
+        player.automaticallyWaitsToMinimizeStalling = false
         currentTime = max(0, startAt)
         if autoplay { play() }
         updateNowPlaying(track: track)
@@ -250,6 +253,9 @@ final class AudioEngine: NSObject, ObservableObject, @unchecked Sendable {
             let seconds = time.seconds
             guard seconds.isFinite else { return }
             self.currentTime = seconds
+            Task { @MainActor in
+                await PlaybackLatencyRecorder.shared.noteFirstProgress()
+            }
             if let item = self.player.currentItem {
                 let itemDuration = item.duration.seconds
                 if itemDuration.isFinite, itemDuration > 0 {

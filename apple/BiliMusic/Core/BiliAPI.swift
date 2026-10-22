@@ -17,6 +17,13 @@ private func array(_ value: Any?) -> [[String: Any]] {
     value as? [[String: Any]] ?? []
 }
 
+func resolveDurationMilliseconds(since start: ContinuousClock.Instant) -> Int {
+    let duration = ContinuousClock.now - start
+    let seconds = Double(duration.components.seconds)
+    let attoseconds = Double(duration.components.attoseconds)
+    return Int((seconds + attoseconds / 1_000_000_000_000_000_000) * 1000)
+}
+
 private func int(_ value: Any?) -> Int {
     switch value {
     case let v as Int: return v
@@ -286,8 +293,10 @@ enum BiliPlayAPI {
         cacheKey: String
     ) async throws -> TrackSource {
         if let cached = await TrackSourceCache.shared.get(cacheKey) {
+            await PlaybackLatencyRecorder.shared.noteCacheHit()
             return cached
         }
+        let resolveStart = ContinuousClock.now
         let source = try await extractAudio(
             bvid: bvid,
             aid: aid,
@@ -295,6 +304,9 @@ enum BiliPlayAPI {
             quality: quality
         )
         await TrackSourceCache.shared.put(source, forKey: cacheKey)
+        await PlaybackLatencyRecorder.shared.noteResolve(
+            milliseconds: resolveDurationMilliseconds(since: resolveStart)
+        )
         return source
     }
 

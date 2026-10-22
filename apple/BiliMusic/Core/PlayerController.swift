@@ -1,6 +1,75 @@
 import Foundation
 import Combine
 
+/// 单次起播链路采样，仅用于本机性能面板，不上报服务端。
+struct PlaybackLatencySample: Identifiable, Sendable {
+    var id = UUID()
+    let trackID: String
+    let startedAt: Date
+    var sourceType: String
+    var resolveMillis: Int?
+    var readyMillis: Int?
+    var firstProgressMillis: Int?
+}
+
+@MainActor
+final class PlaybackLatencyRecorder: ObservableObject {
+    static let shared = PlaybackLatencyRecorder()
+
+    @Published private(set) var samples: [PlaybackLatencySample] = []
+    @Published private(set) var isSampling = true
+
+    private var activeSample: PlaybackLatencySample?
+
+    var latest: PlaybackLatencySample? { samples.first }
+    var last10Average: (resolve: Int?, ready: Int?, firstProgress: Int?) {
+        let recent = samples.prefix(10)
+        return (
+            average(recent.compactMap(\.resolveMillis)),
+            average(recent.compactMap(\.readyMillis)),
+            average(recent.compactMap(\.firstProgressMillis))
+        )
+    }
+
+    func start(track: Track, cached: Bool) {
+        activeSample = PlaybackLatencySample(
+            trackID: track.id,
+            startedAt: Date(),
+            sourceType: cached ? "cached" : "network"
+        )
+    }
+
+    func noteCacheHit() {
+        activeSample?.sourceType = "cache"
+    }
+
+    func noteResolve(milliseconds: Int) {
+        activeSample?.resolveMillis = milliseconds
+    }
+
+    func noteReady() {
+        guard let sample = activeSample else { return }
+        activeSample?.readyMillis = Int(Date().timeIntervalSince(sample.startedAt) * 1000)
+    }
+
+    func noteFirstProgress() {
+        guard var sample = activeSample, sample.firstProgressMillis == nil else { return }
+        sample.firstProgressMillis = Int(Date().timeIntervalSince(sample.startedAt) * 1000)
+        samples.insert(sample, at: 0)
+        if samples.count > 20 { samples.removeLast(samples.count - 20) }
+        activeSample = nil
+    }
+
+    func clear() {
+        samples = []
+    }
+
+    private func average(_ values: [Int]) -> Int? {
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +) / values.count
+    }
+}
+
 /// 播放状态机：队列、随机、循环、收藏、音源解析与持久化。
 /// 对应 Electron 端 `src/contexts/PlayerContext.tsx`。
 @MainActor
@@ -326,6 +395,7 @@ final class PlayerController: ObservableObject {
         resolutionTask?.cancel()
 
         if let offline = downloads.offlineURL(for: track) {
+            PlaybackLatencyRecorder.shared.start(track: track, cached: true)
             engine.load(
                 track: track,
                 url: offline,
@@ -337,6 +407,7 @@ final class PlayerController: ObservableObject {
         }
 
         if let cached = track.audioUrl, !cached.isEmpty, let url = URL(string: cached) {
+            PlaybackLatencyRecorder.shared.start(track: track, cached: true)
             engine.load(
                 track: track,
                 url: url,
@@ -348,6 +419,7 @@ final class PlayerController: ObservableObject {
         }
 
         resolvingTrackID = track.id
+        PlaybackLatencyRecorder.shared.start(track: track, cached: false)
         resolutionTask = Task { [weak self] in
             guard let self else { return }
             do {
