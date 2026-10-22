@@ -7,6 +7,16 @@ dist-electron
 release
 node_modules
 
+# Xcode / Swift native client
+apple/build
+apple/build-release
+apple/dist
+apple/DerivedData
+apple/*.xcresult
+apple/.swiftpm
+*.xcuserstate
+xcuserdata/
+
 dev.log
 
 # 鸿蒙平台

@@ -1,0 +1,834 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		028B078ED8BEC6BCB2ACF61B /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB44D2636486C26470243C1 /* LibraryViews.swift */; };
+		03AEB9F7DBE842B41D906F92 /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095FFEF01AAC72BC1A59B41F /* AudioEngine.swift */; };
+		07581E9EE9385ADD83689F09 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 401EC448CDE5B84722C6C0AB /* LibraryStore.swift */; };
+		16916D55E455A51B5ACC6410 /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095FFEF01AAC72BC1A59B41F /* AudioEngine.swift */; };
+		1791FFC9F0679C911C2F7AB5 /* SyncIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A3D5D8B9C6BD9001E91EC2 /* SyncIntegrationTests.swift */; };
+		182D0953AC6E82C250328CA4 /* BiliMusicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E0BD884CA233762DEE7938 /* BiliMusicApp.swift */; };
+		2457C213E877FE59444D5373 /* PlayerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8DAE354A090066C0CCAF2A7 /* PlayerBar.swift */; };
+		25C91F055D16B6F76CA67157 /* PodcastsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE86487A5B458B5652144291 /* PodcastsView.swift */; };
+		280E81E1C5F260D364A7D5CE /* BiliMusicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E0BD884CA233762DEE7938 /* BiliMusicApp.swift */; };
+		2AF2BBB1CB4F8B81E2565B8E /* BiliAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4918A67A7DC061A85B24B2A /* BiliAPI.swift */; };
+		350A0C435425CD3BF279D2A4 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 401EC448CDE5B84722C6C0AB /* LibraryStore.swift */; };
+		35B26ADEE5CADAF5C8E2D4E8 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BD7A8382339945BFDC2503 /* DiscoverView.swift */; };
+		398275E5D5CB298C036F9462 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646A1D32A2EDD83CC6BD2104 /* SettingsView.swift */; };
+		3CE2DD7716104FCE6ECDFBF9 /* BiliMusicUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEDF0571A3142753787F6311 /* BiliMusicUITests.swift */; };
+		41B79A95040BFE9FF33BB3DF /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4A5C53059CE283236BF391 /* Models.swift */; };
+		43909069C8ED0635817CCB54 /* PageComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 416B3F5D5043F2243CD5D375 /* PageComponents.swift */; };
+		449A1183B986F72E68B77EE3 /* SyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE6A2150DAC9545EB5F83C3 /* SyncController.swift */; };
+		460AD069B7B42A5ABB17536E /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04F3E5A341D2B3D7F4A015F /* NowPlayingView.swift */; };
+		48C0ED1FF706801E57BE5E09 /* BiliSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1052FE5C8AD95817FC16802 /* BiliSession.swift */; };
+		58A30C064A860743A40D05C3 /* PlayerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8DAE354A090066C0CCAF2A7 /* PlayerBar.swift */; };
+		643C8485E3D03FF63E9A914B /* SyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE6A2150DAC9545EB5F83C3 /* SyncController.swift */; };
+		6C712BF6B9CF9DEF929085F0 /* QRCodeRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27BC9A628944214C4E3AB2E0 /* QRCodeRenderer.swift */; };
+		733A379F2AEC1B868814709E /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8235C66317EF89FA9791A31 /* AppState.swift */; };
+		770FB66160D7C780ABAE27BE /* RecommendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2335B728CF3A8933D05E1744 /* RecommendView.swift */; };
+		7906FD8B866C2B4E2AE7BCF8 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD61E28AFB500C02B8243189 /* LyricsService.swift */; };
+		7D7DD3416DB60B60C555788D /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BD7A8382339945BFDC2503 /* DiscoverView.swift */; };
+		834D201CEA08FCA4E3FC6375 /* PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9155018D0000981FB7B56E82 /* PlaylistViews.swift */; };
+		85ED50D431EBC58F8836C165 /* BiliAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4918A67A7DC061A85B24B2A /* BiliAPI.swift */; };
+		87E4642A275EF28DF8B2D4F4 /* PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9155018D0000981FB7B56E82 /* PlaylistViews.swift */; };
+		8D250D2BA6648411F0F38A70 /* BiliSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1052FE5C8AD95817FC16802 /* BiliSession.swift */; };
+		8DC97D397C61B44632AA914C /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4A5C53059CE283236BF391 /* Models.swift */; };
+		950B6AC1B9FEBC2F45C2BE73 /* WebDAVClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D53610FE0D9EAD0CFCAAEF9 /* WebDAVClient.swift */; };
+		975366C6FB08E4B97701046B /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 488CC3FFA4FACCC26495E4D0 /* DownloadManager.swift */; };
+		9FB3C1E5C04DFF4ED075400B /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8235C66317EF89FA9791A31 /* AppState.swift */; };
+		A48BACF4001E7469AAB7910D /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04F3E5A341D2B3D7F4A015F /* NowPlayingView.swift */; };
+		AA10D14B56929E1923DF1D0D /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD61E28AFB500C02B8243189 /* LyricsService.swift */; };
+		AE3C41EC024641703FBADFB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 15A72CDD7424C4166301D183 /* Assets.xcassets */; };
+		AE47426FD6620AE863F6C202 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646A1D32A2EDD83CC6BD2104 /* SettingsView.swift */; };
+		AF6CE39501F57CCA4331BC0D /* RecommendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2335B728CF3A8933D05E1744 /* RecommendView.swift */; };
+		B7911EED141D7A4BCCFF5196 /* AuthController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A6B7E8C6C859BB21E46ACC0 /* AuthController.swift */; };
+		B8D8966FEF33A0ED33981AF2 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 488CC3FFA4FACCC26495E4D0 /* DownloadManager.swift */; };
+		BE7478D4D7ECB3A6CF40B462 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7793F406576D79411BC0765 /* SearchView.swift */; };
+		C3906E102312CDC23FFA02DB /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A26EF9A9EC15D8D58BCB93B /* MacRootView.swift */; };
+		C4BEAE73FD797ADE419B0631 /* AuthController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A6B7E8C6C859BB21E46ACC0 /* AuthController.swift */; };
+		C845AB2EFB14D0BBA6CD996F /* IOSRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD73599698602654E9915D28 /* IOSRootView.swift */; };
+		D0BD4C4ABC0484487BF929EB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1403C3EED14168BAA135253 /* Theme.swift */; };
+		D349BCFD935570B061BEE3C1 /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE340BD8783C51D292BAD399 /* PlayerController.swift */; };
+		D39AD2519BE1D1D741775A1A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1403C3EED14168BAA135253 /* Theme.swift */; };
+		D99B551EE9F8CFBAF8A5F10C /* PodcastsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE86487A5B458B5652144291 /* PodcastsView.swift */; };
+		DA3B2D5041C661E910FB69E4 /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE340BD8783C51D292BAD399 /* PlayerController.swift */; };
+		DFA52DFB3CAC0E4C87AA4AF6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 15A72CDD7424C4166301D183 /* Assets.xcassets */; };
+		EEDFF20A55DDEA396941F866 /* PageComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 416B3F5D5043F2243CD5D375 /* PageComponents.swift */; };
+		F1B9B05B6B32C948529A793E /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB44D2636486C26470243C1 /* LibraryViews.swift */; };
+		F3A7682E2FDD13397F75B557 /* QRCodeRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27BC9A628944214C4E3AB2E0 /* QRCodeRenderer.swift */; };
+		F5EAF588DBA726FE6B6D4C59 /* WebDAVClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D53610FE0D9EAD0CFCAAEF9 /* WebDAVClient.swift */; };
+		F78DDDB910FB377265EFA6B9 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7793F406576D79411BC0765 /* SearchView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		21B75A16FC7268AC7181C354 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B024A92D47C2514D5233E662 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7CB7B40274C3D3B9040A4D93;
+			remoteInfo = "BiliMusic-macOS";
+		};
+		D8468D6D69F8D698971B99D3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B024A92D47C2514D5233E662 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 06AAB89BE789C34A718F6C79;
+			remoteInfo = "BiliMusic-iOS";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		095FFEF01AAC72BC1A59B41F /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
+		15A72CDD7424C4166301D183 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2335B728CF3A8933D05E1744 /* RecommendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecommendView.swift; sourceTree = "<group>"; };
+		27BC9A628944214C4E3AB2E0 /* QRCodeRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeRenderer.swift; sourceTree = "<group>"; };
+		2A26EF9A9EC15D8D58BCB93B /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
+		401EC448CDE5B84722C6C0AB /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
+		416B3F5D5043F2243CD5D375 /* PageComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageComponents.swift; sourceTree = "<group>"; };
+		47BD7A8382339945BFDC2503 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
+		488CC3FFA4FACCC26495E4D0 /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
+		4A6B7E8C6C859BB21E46ACC0 /* AuthController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthController.swift; sourceTree = "<group>"; };
+		4AE6A2150DAC9545EB5F83C3 /* SyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncController.swift; sourceTree = "<group>"; };
+		4D53610FE0D9EAD0CFCAAEF9 /* WebDAVClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVClient.swift; sourceTree = "<group>"; };
+		5F1EC62D149D9C56CF70E9F9 /* BiliMusic-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "BiliMusic-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		646A1D32A2EDD83CC6BD2104 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		72531FBA5B3F5A0ED4D9A0CA /* Info-macOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info-macOS.plist"; sourceTree = "<group>"; };
+		78A3D5D8B9C6BD9001E91EC2 /* SyncIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncIntegrationTests.swift; sourceTree = "<group>"; };
+		9155018D0000981FB7B56E82 /* PlaylistViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistViews.swift; sourceTree = "<group>"; };
+		963EE080EBB20E3E56C425C2 /* BiliMusic-iOSUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = "BiliMusic-iOSUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1052FE5C8AD95817FC16802 /* BiliSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiliSession.swift; sourceTree = "<group>"; };
+		A7793F406576D79411BC0765 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		AD73599698602654E9915D28 /* IOSRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRootView.swift; sourceTree = "<group>"; };
+		B3E0BD884CA233762DEE7938 /* BiliMusicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiliMusicApp.swift; sourceTree = "<group>"; };
+		CBB44D2636486C26470243C1 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
+		CD4A5C53059CE283236BF391 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		CD61E28AFB500C02B8243189 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
+		CE86487A5B458B5652144291 /* PodcastsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastsView.swift; sourceTree = "<group>"; };
+		CEDF0571A3142753787F6311 /* BiliMusicUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiliMusicUITests.swift; sourceTree = "<group>"; };
+		CF311B38B967A3F867B293DD /* BiliMusic-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BiliMusic-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		DC7C22EF43733220AA43F56E /* BiliMusicTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiliMusicTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E4918A67A7DC061A85B24B2A /* BiliAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiliAPI.swift; sourceTree = "<group>"; };
+		EA36B25D312BBD4F2803FA91 /* Info-iOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info-iOS.plist"; sourceTree = "<group>"; };
+		F04F3E5A341D2B3D7F4A015F /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
+		F1403C3EED14168BAA135253 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		F8235C66317EF89FA9791A31 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		F8DAE354A090066C0CCAF2A7 /* PlayerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerBar.swift; sourceTree = "<group>"; };
+		FE340BD8783C51D292BAD399 /* PlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerController.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0765F07F2D944C067101254E /* BiliMusic */ = {
+			isa = PBXGroup;
+			children = (
+				E8DABD7E1C449B7CCDD6EC40 /* App */,
+				7EA20126611C29900F9574CB /* Core */,
+				FF1E384311A5714A8EE1EA25 /* Design */,
+				D4D6F98056F8491706B78799 /* Features */,
+				A4D09205965904C0FCC32526 /* Platform */,
+				7CD0253750073C60BC4C6D38 /* Resources */,
+			);
+			path = BiliMusic;
+			sourceTree = "<group>";
+		};
+		1A1A9F92301FC6D4A50FA3A2 = {
+			isa = PBXGroup;
+			children = (
+				0765F07F2D944C067101254E /* BiliMusic */,
+				223F8C276EAF0E28363D8AEA /* BiliMusicTests */,
+				5851048F53D515F822135E6C /* BiliMusicUITests */,
+				64AF0A72DD10AC1BABAB69DB /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		223F8C276EAF0E28363D8AEA /* BiliMusicTests */ = {
+			isa = PBXGroup;
+			children = (
+				78A3D5D8B9C6BD9001E91EC2 /* SyncIntegrationTests.swift */,
+			);
+			path = BiliMusicTests;
+			sourceTree = "<group>";
+		};
+		54458409FECA4522F45042A6 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				AD73599698602654E9915D28 /* IOSRootView.swift */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		5851048F53D515F822135E6C /* BiliMusicUITests */ = {
+			isa = PBXGroup;
+			children = (
+				CEDF0571A3142753787F6311 /* BiliMusicUITests.swift */,
+			);
+			path = BiliMusicUITests;
+			sourceTree = "<group>";
+		};
+		64AF0A72DD10AC1BABAB69DB /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F1EC62D149D9C56CF70E9F9 /* BiliMusic-iOS.app */,
+				963EE080EBB20E3E56C425C2 /* BiliMusic-iOSUITests.xctest */,
+				CF311B38B967A3F867B293DD /* BiliMusic-macOS.app */,
+				DC7C22EF43733220AA43F56E /* BiliMusicTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7CD0253750073C60BC4C6D38 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				15A72CDD7424C4166301D183 /* Assets.xcassets */,
+				EA36B25D312BBD4F2803FA91 /* Info-iOS.plist */,
+				72531FBA5B3F5A0ED4D9A0CA /* Info-macOS.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		7EA20126611C29900F9574CB /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				095FFEF01AAC72BC1A59B41F /* AudioEngine.swift */,
+				4A6B7E8C6C859BB21E46ACC0 /* AuthController.swift */,
+				E4918A67A7DC061A85B24B2A /* BiliAPI.swift */,
+				A1052FE5C8AD95817FC16802 /* BiliSession.swift */,
+				488CC3FFA4FACCC26495E4D0 /* DownloadManager.swift */,
+				401EC448CDE5B84722C6C0AB /* LibraryStore.swift */,
+				CD61E28AFB500C02B8243189 /* LyricsService.swift */,
+				CD4A5C53059CE283236BF391 /* Models.swift */,
+				FE340BD8783C51D292BAD399 /* PlayerController.swift */,
+				27BC9A628944214C4E3AB2E0 /* QRCodeRenderer.swift */,
+				4AE6A2150DAC9545EB5F83C3 /* SyncController.swift */,
+				4D53610FE0D9EAD0CFCAAEF9 /* WebDAVClient.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A4D09205965904C0FCC32526 /* Platform */ = {
+			isa = PBXGroup;
+			children = (
+				54458409FECA4522F45042A6 /* iOS */,
+				C70CF304C95DC30DF7DE3ECC /* macOS */,
+			);
+			path = Platform;
+			sourceTree = "<group>";
+		};
+		C70CF304C95DC30DF7DE3ECC /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				2A26EF9A9EC15D8D58BCB93B /* MacRootView.swift */,
+			);
+			path = macOS;
+			sourceTree = "<group>";
+		};
+		D4D6F98056F8491706B78799 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				47BD7A8382339945BFDC2503 /* DiscoverView.swift */,
+				CBB44D2636486C26470243C1 /* LibraryViews.swift */,
+				F04F3E5A341D2B3D7F4A015F /* NowPlayingView.swift */,
+				F8DAE354A090066C0CCAF2A7 /* PlayerBar.swift */,
+				9155018D0000981FB7B56E82 /* PlaylistViews.swift */,
+				CE86487A5B458B5652144291 /* PodcastsView.swift */,
+				2335B728CF3A8933D05E1744 /* RecommendView.swift */,
+				A7793F406576D79411BC0765 /* SearchView.swift */,
+				646A1D32A2EDD83CC6BD2104 /* SettingsView.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		E8DABD7E1C449B7CCDD6EC40 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F8235C66317EF89FA9791A31 /* AppState.swift */,
+				B3E0BD884CA233762DEE7938 /* BiliMusicApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		FF1E384311A5714A8EE1EA25 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				416B3F5D5043F2243CD5D375 /* PageComponents.swift */,
+				F1403C3EED14168BAA135253 /* Theme.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		06AAB89BE789C34A718F6C79 /* BiliMusic-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 06D7252B24E627A25C3DA1C4 /* Build configuration list for PBXNativeTarget "BiliMusic-iOS" */;
+			buildPhases = (
+				2F70A7C6512598FA62354246 /* Sources */,
+				CC228196730631F372BA1C1C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "BiliMusic-iOS";
+			packageProductDependencies = (
+			);
+			productName = "BiliMusic-iOS";
+			productReference = 5F1EC62D149D9C56CF70E9F9 /* BiliMusic-iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2D4505F5AD162216AB2B3937 /* BiliMusic-iOSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7D25984B7471608804E23B53 /* Build configuration list for PBXNativeTarget "BiliMusic-iOSUITests" */;
+			buildPhases = (
+				41C1711ACC15D6F9879E49C3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				185A0F66374DF7D02C041BCE /* PBXTargetDependency */,
+			);
+			name = "BiliMusic-iOSUITests";
+			packageProductDependencies = (
+			);
+			productName = "BiliMusic-iOSUITests";
+			productReference = 963EE080EBB20E3E56C425C2 /* BiliMusic-iOSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		5695EE28B80EAB53A458F520 /* BiliMusicTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BF059D04A4DCB566B28FDF8C /* Build configuration list for PBXNativeTarget "BiliMusicTests" */;
+			buildPhases = (
+				E249526408B8D5C4962E46EB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A44A70A84CB142B762C56891 /* PBXTargetDependency */,
+			);
+			name = BiliMusicTests;
+			packageProductDependencies = (
+			);
+			productName = BiliMusicTests;
+			productReference = DC7C22EF43733220AA43F56E /* BiliMusicTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7CB7B40274C3D3B9040A4D93 /* BiliMusic-macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1FFCB66D141A32428C464196 /* Build configuration list for PBXNativeTarget "BiliMusic-macOS" */;
+			buildPhases = (
+				4566D7024D4EDB8199AFF1B7 /* Sources */,
+				2AD5FBCD6DD8CD1374093192 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "BiliMusic-macOS";
+			packageProductDependencies = (
+			);
+			productName = "BiliMusic-macOS";
+			productReference = CF311B38B967A3F867B293DD /* BiliMusic-macOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B024A92D47C2514D5233E662 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					06AAB89BE789C34A718F6C79 = {
+						ProvisioningStyle = Automatic;
+					};
+					2D4505F5AD162216AB2B3937 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 06AAB89BE789C34A718F6C79;
+					};
+					5695EE28B80EAB53A458F520 = {
+						ProvisioningStyle = Automatic;
+					};
+					7CB7B40274C3D3B9040A4D93 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 33FA177DD1E500D9A228D094 /* Build configuration list for PBXProject "BiliMusic" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1A1A9F92301FC6D4A50FA3A2;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 64AF0A72DD10AC1BABAB69DB /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7CB7B40274C3D3B9040A4D93 /* BiliMusic-macOS */,
+				06AAB89BE789C34A718F6C79 /* BiliMusic-iOS */,
+				2D4505F5AD162216AB2B3937 /* BiliMusic-iOSUITests */,
+				5695EE28B80EAB53A458F520 /* BiliMusicTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2AD5FBCD6DD8CD1374093192 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DFA52DFB3CAC0E4C87AA4AF6 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC228196730631F372BA1C1C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE3C41EC024641703FBADFB0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2F70A7C6512598FA62354246 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				733A379F2AEC1B868814709E /* AppState.swift in Sources */,
+				16916D55E455A51B5ACC6410 /* AudioEngine.swift in Sources */,
+				C4BEAE73FD797ADE419B0631 /* AuthController.swift in Sources */,
+				2AF2BBB1CB4F8B81E2565B8E /* BiliAPI.swift in Sources */,
+				182D0953AC6E82C250328CA4 /* BiliMusicApp.swift in Sources */,
+				48C0ED1FF706801E57BE5E09 /* BiliSession.swift in Sources */,
+				7D7DD3416DB60B60C555788D /* DiscoverView.swift in Sources */,
+				975366C6FB08E4B97701046B /* DownloadManager.swift in Sources */,
+				C845AB2EFB14D0BBA6CD996F /* IOSRootView.swift in Sources */,
+				07581E9EE9385ADD83689F09 /* LibraryStore.swift in Sources */,
+				F1B9B05B6B32C948529A793E /* LibraryViews.swift in Sources */,
+				7906FD8B866C2B4E2AE7BCF8 /* LyricsService.swift in Sources */,
+				41B79A95040BFE9FF33BB3DF /* Models.swift in Sources */,
+				460AD069B7B42A5ABB17536E /* NowPlayingView.swift in Sources */,
+				EEDFF20A55DDEA396941F866 /* PageComponents.swift in Sources */,
+				58A30C064A860743A40D05C3 /* PlayerBar.swift in Sources */,
+				DA3B2D5041C661E910FB69E4 /* PlayerController.swift in Sources */,
+				87E4642A275EF28DF8B2D4F4 /* PlaylistViews.swift in Sources */,
+				25C91F055D16B6F76CA67157 /* PodcastsView.swift in Sources */,
+				F3A7682E2FDD13397F75B557 /* QRCodeRenderer.swift in Sources */,
+				AF6CE39501F57CCA4331BC0D /* RecommendView.swift in Sources */,
+				BE7478D4D7ECB3A6CF40B462 /* SearchView.swift in Sources */,
+				398275E5D5CB298C036F9462 /* SettingsView.swift in Sources */,
+				449A1183B986F72E68B77EE3 /* SyncController.swift in Sources */,
+				D39AD2519BE1D1D741775A1A /* Theme.swift in Sources */,
+				F5EAF588DBA726FE6B6D4C59 /* WebDAVClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		41C1711ACC15D6F9879E49C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3CE2DD7716104FCE6ECDFBF9 /* BiliMusicUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4566D7024D4EDB8199AFF1B7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9FB3C1E5C04DFF4ED075400B /* AppState.swift in Sources */,
+				03AEB9F7DBE842B41D906F92 /* AudioEngine.swift in Sources */,
+				B7911EED141D7A4BCCFF5196 /* AuthController.swift in Sources */,
+				85ED50D431EBC58F8836C165 /* BiliAPI.swift in Sources */,
+				280E81E1C5F260D364A7D5CE /* BiliMusicApp.swift in Sources */,
+				8D250D2BA6648411F0F38A70 /* BiliSession.swift in Sources */,
+				35B26ADEE5CADAF5C8E2D4E8 /* DiscoverView.swift in Sources */,
+				B8D8966FEF33A0ED33981AF2 /* DownloadManager.swift in Sources */,
+				350A0C435425CD3BF279D2A4 /* LibraryStore.swift in Sources */,
+				028B078ED8BEC6BCB2ACF61B /* LibraryViews.swift in Sources */,
+				AA10D14B56929E1923DF1D0D /* LyricsService.swift in Sources */,
+				C3906E102312CDC23FFA02DB /* MacRootView.swift in Sources */,
+				8DC97D397C61B44632AA914C /* Models.swift in Sources */,
+				A48BACF4001E7469AAB7910D /* NowPlayingView.swift in Sources */,
+				43909069C8ED0635817CCB54 /* PageComponents.swift in Sources */,
+				2457C213E877FE59444D5373 /* PlayerBar.swift in Sources */,
+				D349BCFD935570B061BEE3C1 /* PlayerController.swift in Sources */,
+				834D201CEA08FCA4E3FC6375 /* PlaylistViews.swift in Sources */,
+				D99B551EE9F8CFBAF8A5F10C /* PodcastsView.swift in Sources */,
+				6C712BF6B9CF9DEF929085F0 /* QRCodeRenderer.swift in Sources */,
+				770FB66160D7C780ABAE27BE /* RecommendView.swift in Sources */,
+				F78DDDB910FB377265EFA6B9 /* SearchView.swift in Sources */,
+				AE47426FD6620AE863F6C202 /* SettingsView.swift in Sources */,
+				643C8485E3D03FF63E9A914B /* SyncController.swift in Sources */,
+				D0BD4C4ABC0484487BF929EB /* Theme.swift in Sources */,
+				950B6AC1B9FEBC2F45C2BE73 /* WebDAVClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E249526408B8D5C4962E46EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1791FFC9F0679C911C2F7AB5 /* SyncIntegrationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		185A0F66374DF7D02C041BCE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 06AAB89BE789C34A718F6C79 /* BiliMusic-iOS */;
+			targetProxy = D8468D6D69F8D698971B99D3 /* PBXContainerItemProxy */;
+		};
+		A44A70A84CB142B762C56891 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7CB7B40274C3D3B9040A4D93 /* BiliMusic-macOS */;
+			targetProxy = 21B75A16FC7268AC7181C354 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		051D81F14343B01AD08A13AE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BiliMusic.app/Contents/MacOS/BiliMusic";
+			};
+			name = Release;
+		};
+		0758E7B00012320234EBF35B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		08C8945D6E56B73B3FCED797 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JN2Z72UN4C;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic.ios.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "BiliMusic-iOS";
+			};
+			name = Debug;
+		};
+		43D070666497B210C475098E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = "BiliMusic/Resources/Info-macOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic;
+				PRODUCT_NAME = BiliMusic;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		5CED8C7C8B866C1C4E43DD46 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "BiliMusic/Resources/Info-iOS.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic.ios;
+				PRODUCT_NAME = BiliMusic;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		6901D49A372ADFDA589D69DA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BiliMusic.app/Contents/MacOS/BiliMusic";
+			};
+			name = Debug;
+		};
+		D6CE36F76BF66C0AD2EC9079 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0.2;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E2DA4F564276CF2F23942DF3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "BiliMusic/Resources/Info-iOS.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic.ios;
+				PRODUCT_NAME = BiliMusic;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E53F66D35DE78F0CA3FBEC8B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JN2Z72UN4C;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic.ios.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "BiliMusic-iOS";
+			};
+			name = Release;
+		};
+		EC39DCF61EA7708CA2CC3553 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = "BiliMusic/Resources/Info-macOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hanversion.bilimusic;
+				PRODUCT_NAME = BiliMusic;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		06D7252B24E627A25C3DA1C4 /* Build configuration list for PBXNativeTarget "BiliMusic-iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2DA4F564276CF2F23942DF3 /* Debug */,
+				5CED8C7C8B866C1C4E43DD46 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		1FFCB66D141A32428C464196 /* Build configuration list for PBXNativeTarget "BiliMusic-macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				43D070666497B210C475098E /* Debug */,
+				EC39DCF61EA7708CA2CC3553 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		33FA177DD1E500D9A228D094 /* Build configuration list for PBXProject "BiliMusic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0758E7B00012320234EBF35B /* Debug */,
+				D6CE36F76BF66C0AD2EC9079 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7D25984B7471608804E23B53 /* Build configuration list for PBXNativeTarget "BiliMusic-iOSUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				08C8945D6E56B73B3FCED797 /* Debug */,
+				E53F66D35DE78F0CA3FBEC8B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BF059D04A4DCB566B28FDF8C /* Build configuration list for PBXNativeTarget "BiliMusicTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6901D49A372ADFDA589D69DA /* Debug */,
+				051D81F14343B01AD08A13AE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B024A92D47C2514D5233E662 /* Project object */;
+}

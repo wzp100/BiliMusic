@@ -11,6 +11,8 @@
     ·
     <a href="#-harmonyos-pc">HarmonyOS PC</a>
     ·
+    <a href="./apple/README.md">Apple 原生版</a>
+    ·
     <a href="https://github.com/HanversionOvO/BiliMusic">GitHub</a>
   </p>
   <p>
@@ -68,6 +70,7 @@
 - [快速开始](#-快速开始)
 - [桌面端构建](#-桌面端构建)
 - [HarmonyOS PC](#-harmonyos-pc)
+- [Apple 原生客户端](#-apple-原生客户端)
 - [项目结构](#-项目结构)
 - [数据持久化](#-数据持久化)
 - [开发说明](#-开发说明)
@@ -394,6 +397,16 @@ Build -> Build Hap(s)/APP(s) -> Build Hap(s)
 | 全屏         | 保持播放器和系统全屏状态同步                              |
 | 资源         | AppScope 与 electron 模块图标、启动图标、托盘图标均已替换 |
 
+## Apple 原生客户端
+
+`apple/` 目录包含使用 SwiftUI + AVFoundation 实现的 macOS / iOS 27 原生版本，
+直接使用系统 Liquid Glass API，而不是自绘玻璃材质。macOS 版优先完成，包含离线
+下载、WebDAV 双向同步、侧边栏、底部播放栏、菜单栏播放器、系统媒体键和键盘快捷键；
+iOS 版包含可收起玻璃标签栏、底部迷你播放器和全屏播放页。macOS 安装包可通过
+`apple/scripts/package-macos.sh` 生成 DMG。
+
+详细构建、测试与当前功能边界见 [apple/README.md](./apple/README.md)。
+
 ## 常用脚本
 
 | 命令                      | 说明                       |
@@ -430,6 +443,7 @@ BiliMusic
 │  ├─ prepare-harmony.mjs    同步 HarmonyOS app 资源
 │  └─ build-harmony.mjs      尝试调用 Hvigor 构建 HAP
 ├─ platform/HarmonyOS/       HarmonyOS PC Electron 工程
+├─ apple/                    macOS / iOS 27 SwiftUI 原生客户端
 ├─ dist/                     前端构建产物
 ├─ dist-electron/            Electron 构建产物
 └─ release/                  桌面端安装包输出

@@ -1,0 +1,116 @@
+name: BiliMusic
+
+options:
+  bundleIdPrefix: com.hanversion
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "27.0"
+    iOS: "27.0"
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0.2"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGNING_ALLOWED: NO
+    ONLY_ACTIVE_ARCH: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  BiliMusic-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: BiliMusic
+        excludes:
+          - "Platform/iOS"
+          - "Resources/Info-iOS.plist"
+    settings:
+      base:
+        PRODUCT_NAME: BiliMusic
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        INFOPLIST_FILE: BiliMusic/Resources/Info-macOS.plist
+        ENABLE_HARDENED_RUNTIME: NO
+        MACOSX_DEPLOYMENT_TARGET: "27.0"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+    info:
+      path: BiliMusic/Resources/Info-macOS.plist
+
+  BiliMusic-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: BiliMusic
+        excludes:
+          - "Platform/macOS"
+          - "Resources/Info-macOS.plist"
+    settings:
+      base:
+        PRODUCT_NAME: BiliMusic
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: BiliMusic/Resources/Info-iOS.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: BiliMusic/Resources/Info-iOS.plist
+
+  BiliMusic-iOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BiliMusicUITests
+    dependencies:
+      - target: BiliMusic-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.ios.uitests
+        TEST_TARGET_NAME: BiliMusic-iOS
+        GENERATE_INFOPLIST_FILE: YES
+
+  BiliMusicTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: BiliMusicTests
+    dependencies:
+      - target: BiliMusic-macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/BiliMusic.app/Contents/MacOS/BiliMusic"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  BiliMusic-macOS:
+    build:
+      targets:
+        BiliMusic-macOS: all
+        BiliMusicTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - BiliMusicTests
+  BiliMusic-iOS:
+    build:
+      targets:
+        BiliMusic-iOS: all
+        BiliMusic-iOSUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - BiliMusic-iOSUITests
