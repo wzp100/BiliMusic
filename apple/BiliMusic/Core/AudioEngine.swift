@@ -286,8 +286,9 @@ final class AudioEngine: NSObject, ObservableObject, @unchecked Sendable {
                 object: session,
                 queue: .main
             ) { [weak self] _ in
-                guard let self, self.wantsPlayback else { return }
-                self.isPlaying = false
+                // 后台/切前台也可能短暂触发 inactive；只同步 UI 状态，不暂停 AVPlayer。
+                guard let self else { return }
+                self.isPlaying = self.wantsPlayback && self.player.timeControlStatus != .paused
             },
             center.addObserver(
                 forName: AVAudioSession.resumptionRecommendationNotification,

@@ -26,7 +26,12 @@ final class BiliMusicUITests: XCTestCase {
 
         let playButton = app.buttons["nowPlaying.play"]
         XCTAssertTrue(playButton.waitForExistence(timeout: 15), "播放页未打开")
-        XCTAssertTrue(app.staticTexts["歌词"].waitForExistence(timeout: 15), "播放页歌词区未出现")
+        app.buttons["nowPlaying.lyrics"].tap()
+        XCTAssertTrue(
+            app.staticTexts["《绝区零》菲欧妮EP | 1% Battery Girl 低电量女孩"]
+                .waitForExistence(timeout: 15),
+            "播放页歌词模式未出现"
+        )
 
         if playButton.label == "播放" {
             playButton.tap()

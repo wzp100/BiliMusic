@@ -108,6 +108,7 @@ struct NowPlayingView: View {
                         }
                     }
                     .accessibilityIdentifier("nowPlaying.lyrics")
+                    .accessibilityLabel("切换歌词")
                     topButton("list.bullet", active: showQueue) { showQueue.toggle() }
                         .accessibilityIdentifier("nowPlaying.queue")
                     topButton("bubble.left.and.bubble.right", active: showComments) { showComments.toggle() }

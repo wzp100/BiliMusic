@@ -345,9 +345,11 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					06AAB89BE789C34A718F6C79 = {
+						DevelopmentTeam = JN2Z72UN4C;
 						ProvisioningStyle = Automatic;
 					};
 					2D4505F5AD162216AB2B3937 = {
+						DevelopmentTeam = JN2Z72UN4C;
 						ProvisioningStyle = Automatic;
 						TestTargetID = 06AAB89BE789C34A718F6C79;
 					};
@@ -592,8 +594,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGNING_ALLOWED = YES;
-				CODE_SIGNING_REQUIRED = YES;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = JN2Z72UN4C;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -629,6 +629,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = JN2Z72UN4C;
 				INFOPLIST_FILE = "BiliMusic/Resources/Info-iOS.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -717,6 +718,7 @@
 				MARKETING_VERSION = 1.0.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -730,6 +732,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = JN2Z72UN4C;
 				INFOPLIST_FILE = "BiliMusic/Resources/Info-iOS.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -748,8 +751,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGNING_ALLOWED = YES;
-				CODE_SIGNING_REQUIRED = YES;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = JN2Z72UN4C;
 				GENERATE_INFOPLIST_FILE = YES;

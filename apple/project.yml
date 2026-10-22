@@ -61,8 +61,12 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "27.0"
         SUPPORTS_MACCATALYST: NO
+        DEVELOPMENT_TEAM: JN2Z72UN4C
     info:
       path: BiliMusic/Resources/Info-iOS.plist
+      properties:
+        UIBackgroundModes:
+          - audio
 
   BiliMusic-iOSUITests:
     type: bundle.ui-testing
@@ -76,6 +80,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.ios.uitests
         TEST_TARGET_NAME: BiliMusic-iOS
         GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: JN2Z72UN4C
 
   BiliMusicTests:
     type: bundle.unit-test
