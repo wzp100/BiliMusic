@@ -2,6 +2,7 @@ package com.hanversion.bilimusic.android.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -18,6 +19,7 @@ import com.hanversion.bilimusic.android.model.PersistedPlayerState
 import com.hanversion.bilimusic.android.model.RepeatMode
 import com.hanversion.bilimusic.android.model.Track
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +76,10 @@ class PlayerController @Inject constructor(
     private val resolver: TrackResolver,
     private val api: BiliApi,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, error -> Log.e(TAG, "player coroutine failed", error) },
+    )
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -159,6 +164,7 @@ class PlayerController @Inject constructor(
      * 多 P 视频会把全部选集作为专辑队列加载，并从点击的那一集开始。
      */
     fun play(track: Track) {
+        Log.i(TAG, "play: ${track.id}")
         scope.launch {
             val tracks = if (track.cid.isNullOrEmpty() && track.bvid.isNotEmpty()) {
                 runCatching { api.pageTracks(track) }.getOrDefault(listOf(track))
@@ -177,6 +183,7 @@ class PlayerController @Inject constructor(
     /** 以整张列表为队列并从头播放。 */
     fun playAll(tracks: List<Track>, startAt: Int = 0) {
         if (tracks.isEmpty()) return
+        Log.i(TAG, "playAll: ${tracks.size} tracks")
         scope.launch {
             val c = requireController()
             needsPush = false
@@ -471,17 +478,21 @@ class PlayerController @Inject constructor(
         controller?.takeIf { it.isConnected }?.let { return it }
         connecting?.let { return it.await() }
 
+        Log.i(TAG, "requireController: connecting")
         val deferred = scope.async {
             suspendCancellableCoroutine { continuation ->
                 val future = MediaController.Builder(
                     context,
                     SessionToken(context, ComponentName(context, PlaybackService::class.java)),
                 ).buildAsync()
+                Log.i(TAG, "requireController: bind requested")
                 future.addListener(
                     {
                         try {
                             continuation.resume(future.get())
+                            Log.i(TAG, "requireController: controller connected")
                         } catch (error: Exception) {
+                            Log.e(TAG, "requireController: controller failed", error)
                             continuation.resumeWithException(error)
                         }
                     },
@@ -658,5 +669,6 @@ class PlayerController @Inject constructor(
 
     private companion object {
         const val PROGRESS_INTERVAL = 250L
+        const val TAG = "BiliMusic"
     }
 }

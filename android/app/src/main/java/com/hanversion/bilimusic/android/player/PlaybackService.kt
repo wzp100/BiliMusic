@@ -29,6 +29,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        android.util.Log.i("BiliMusic", "PlaybackService.onCreate")
 
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(BiliSession.USER_AGENT)
@@ -62,7 +63,10 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        android.util.Log.i("BiliMusic", "PlaybackService.onGetSession from ${controllerInfo.packageName}")
+        return mediaSession
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
