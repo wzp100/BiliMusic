@@ -84,6 +84,20 @@ app/build/outputs/apk/debug/app-debug.apk
 
 用 Android Studio 打开 `android/` 目录即可直接运行；`local.properties` 中的 `sdk.dir` 指向本机 SDK。
 
+## GitHub Actions
+
+仓库里的 `.github/workflows/android.yml` 会在改动 `android/` 时自动运行：
+
+1. 单元测试。
+2. 签名构建：`assembleRelease` + `bundleRelease`。
+3. 上传 `bilimusic-android-release` 产物（APK 与 AAB）。
+4. 推送 `v1.2.3` 形式的标签时，自动创建 GitHub Release 并附上签名 APK。
+
+签名信息通过仓库的 Actions Secrets 注入：`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、
+`KEY_ALIAS`（密钥口令与密钥库口令不同时再配 `KEY_PASSWORD`）。
+没有配置这些 Secret 时（例如来自 fork 的 PR），工作流只构建不签名的 debug APK。
+密钥库文件本身请放在仓库之外妥善保管，不要提交。
+
 ## 测试
 
 ```bash
