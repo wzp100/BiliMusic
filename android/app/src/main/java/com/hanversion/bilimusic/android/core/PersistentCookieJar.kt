@@ -125,7 +125,9 @@ class PersistentCookieJar(private val file: File) : CookieJar {
         .name(name)
         .value(value)
         .apply {
-            if (hostOnly) hostOnlyDomain(domain) else domain(domain)
+            // OkHttp 的 Cookie.Builder.domain 不接受前导点，这里传规范化后的主机名；
+            // 是否只匹配该主机由 hostOnly 决定。
+            if (hostOnly) hostOnlyDomain(domain) else domain(domain.removePrefix("."))
             path(path)
             expiresAt(expiresAt)
             if (secure) secure()
