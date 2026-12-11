@@ -1,0 +1,17 @@
+*.iml
+.gradle/
+.idea/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# 签名密钥库与密码绝不进仓库
+keystore/
+keystore.properties
+*.jks
+*.keystore
+*.p12

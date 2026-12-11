@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BiliMusic</string>
+    <string name="playback_channel_name">正在播放</string>
+    <string name="playback_channel_description">显示当前播放的歌曲与控制按钮</string>
+</resources>
