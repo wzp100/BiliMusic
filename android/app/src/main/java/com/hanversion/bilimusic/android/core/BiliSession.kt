@@ -150,6 +150,36 @@ class BiliSession @Inject constructor(
         }
     }
 
+    /**
+     * 表单 POST，原样返回整段 JSON。
+     * 登录类接口需要同时读取根对象的 code / message 与 data，不能在校验 code 后只返回 data。
+     */
+    suspend fun postForm(
+        path: String,
+        form: Map<String, String>,
+        base: String = API,
+        referer: String? = null,
+    ): JsonObject = withContext(Dispatchers.IO) {
+        ensureWebCookies()
+        val body = FormBody.Builder()
+            .apply { form.forEach { (key, value) -> add(key, value) } }
+            .build()
+        val request = Request.Builder()
+            .url(base + path)
+            .post(body)
+            .apply {
+                referer?.let { header("Referer", it) }
+                csrfToken()?.let { header("X-Csrf-Token", it) }
+            }
+            .build()
+        val response = execute(request)
+        response.use {
+            val text = it.body?.string() ?: ""
+            runCatching { Json.parseToJsonElement(text).asObject() }.getOrNull()
+                ?: throw BiliError.Decode("非 JSON 响应：${text.take(120)}")
+        }
+    }
+
     private fun buildUrl(base: String, path: String, params: Map<String, String>): String {
         val parsed = (base + path).toHttpUrlOrNull() ?: throw BiliError.Transport("非法地址 $base$path")
         if (params.isEmpty()) return parsed.toString()

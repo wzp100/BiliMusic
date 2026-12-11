@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>人机验证</title>
+    <script src="gt.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            font-family: sans-serif;
+        }
+
+        #captcha {
+            min-height: 48px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        #tip {
+            color: #888;
+            font-size: 13px;
+            padding: 14px 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+<div id="captcha"><div id="tip">正在加载人机验证…</div></div>
+
+<script>
+    // 由 Android 端通过 evaluateJavascript 调用，传入 B 站下发的 gt 与 challenge。
+    function start(gt, challenge) {
+        var box = document.getElementById('captcha');
+        box.innerHTML = '<div id="tip">正在加载人机验证…</div>';
+        if (typeof initGeetest !== 'function') {
+            Android.onError('验证脚本加载失败，请检查网络后重试');
+            return;
+        }
+        try {
+            initGeetest({
+                gt: gt,
+                challenge: challenge,
+                offline: false,
+                new_captcha: true,
+                product: 'popup',
+                width: '300px',
+                https: true,
+                lang: 'zh-cn'
+            }, function (captchaObj) {
+                box.innerHTML = '';
+                captchaObj.appendTo('#captcha');
+                captchaObj.onReady(function () {
+                    Android.onReady();
+                });
+                captchaObj.onSuccess(function () {
+                    var result = captchaObj.getValidate();
+                    if (!result) {
+                        Android.onError('未取得验证结果，请重试');
+                        return;
+                    }
+                    Android.onSuccess(result.geetest_validate, result.geetest_seccode);
+                });
+                captchaObj.onError(function () {
+                    Android.onError('人机验证加载失败，请重试');
+                });
+            });
+        } catch (error) {
+            Android.onError(String(error));
+        }
+    }
+</script>
+</body>
+
+</html>

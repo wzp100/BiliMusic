@@ -2,6 +2,7 @@ package com.hanversion.bilimusic.android.data
 
 import com.hanversion.bilimusic.android.core.BiliError
 import com.hanversion.bilimusic.android.core.BiliSession
+import com.hanversion.bilimusic.android.core.RsaEncrypt
 import com.hanversion.bilimusic.android.core.asArray
 import com.hanversion.bilimusic.android.core.asObject
 import com.hanversion.bilimusic.android.core.bool
@@ -64,6 +65,26 @@ sealed class QrPollStatus {
     data object Expired : QrPollStatus()
     data class Failed(val message: String) : QrPollStatus()
 }
+
+/** 人机验证参数：登录密钥 token 与极验 gt / challenge。 */
+data class CaptchaChallenge(
+    val token: String,
+    val type: String,
+    val gt: String,
+    val challenge: String,
+)
+
+/** 登录公钥与盐值；盐值有效期只有 20 秒。 */
+data class LoginKey(val salt: String, val publicKey: String)
+
+data class LoginResult(
+    val success: Boolean,
+    val message: String,
+    /** B 站判定登录环境有风险，要求改用手机号验证。 */
+    val needRiskVerify: Boolean = false,
+)
+
+data class Country(val id: Int, val name: String, val code: String)
 
 /**
  * Bilibili 接口封装。
@@ -823,6 +844,145 @@ class BiliApi @Inject constructor(
             else -> QrPollStatus.Failed(
                 payload["message"].stringOrNull() ?: json["message"].string().ifEmpty { "登录失败" },
             )
+        }
+    }
+
+    // MARK: - 密码 / 短信登录
+    //
+    // 与扫码登录不同，这两种方式都要先完成人机验证（目前 B 站只下发极验），
+    // 验证结果 validate / seccode 连同登录密钥 token 一起提交。
+
+    /** 申请人机验证参数。 */
+    suspend fun loginCaptcha(): CaptchaChallenge {
+        val data = session.send(
+            "/x/passport-login/captcha",
+            base = BiliSession.PASSPORT,
+            params = mapOf("source" to "main_web"),
+            referer = "${BiliSession.PASSPORT}/login",
+        ).asObject()
+        val geetest = data["geetest"].asObject()
+        return CaptchaChallenge(
+            token = data["token"].string(),
+            type = data["type"].string(),
+            gt = geetest["gt"].string(),
+            challenge = geetest["challenge"].string(),
+        )
+    }
+
+    suspend fun loginKey(): LoginKey {
+        val data = session.send(
+            "/x/passport-login/web/key",
+            base = BiliSession.PASSPORT,
+            referer = "${BiliSession.PASSPORT}/login",
+        ).asObject()
+        return LoginKey(salt = data["hash"].string(), publicKey = data["key"].string())
+    }
+
+    /** 常用国家与地区（短信登录用）。 */
+    suspend fun loginCountries(): List<Country> {
+        val data = session.send(
+            "/web/generic/country/list",
+            base = BiliSession.PASSPORT,
+            referer = "${BiliSession.PASSPORT}/login",
+        ).asObject()
+        return data["common"].asArray().map { row ->
+            Country(id = row["id"].int(), name = row["cname"].string(), code = row["country_id"].string())
+        }
+    }
+
+    /** 账号（手机号或邮箱）+ 密码登录。 */
+    suspend fun loginWithPassword(
+        username: String,
+        password: String,
+        captcha: CaptchaChallenge,
+        validate: String,
+        seccode: String,
+    ): LoginResult {
+        val key = loginKey()
+        val encrypted = RsaEncrypt.encrypt(key.publicKey, key.salt + password)
+        val json = session.postForm(
+            "/x/passport-login/web/login",
+            form = mapOf(
+                "username" to username,
+                "password" to encrypted,
+                "keep" to "0",
+                "token" to captcha.token,
+                "challenge" to captcha.challenge,
+                "validate" to validate,
+                "seccode" to seccode,
+                "source" to "main_web",
+                "go_url" to "https://www.bilibili.com",
+            ),
+            base = BiliSession.PASSPORT,
+            referer = "${BiliSession.PASSPORT}/login",
+        )
+        return interpretLogin(json)
+    }
+
+    /** 发送短信验证码，返回短信登录用的 captcha_key。 */
+    suspend fun sendLoginSms(
+        tel: String,
+        cid: Int,
+        captcha: CaptchaChallenge,
+        validate: String,
+        seccode: String,
+    ): String {
+        val json = session.postForm(
+            "/x/passport-login/web/sms/send",
+            form = mapOf(
+                "cid" to cid.toString(),
+                "tel" to tel,
+                "source" to "main_web",
+                "token" to captcha.token,
+                "challenge" to captcha.challenge,
+                "validate" to validate,
+                "seccode" to seccode,
+            ),
+            base = BiliSession.PASSPORT,
+            referer = "${BiliSession.PASSPORT}/login",
+        )
+        val code = json["code"].int()
+        if (code != 0) {
+            throw BiliError.Api(code, json["message"].string().ifEmpty { "发送失败" }, "/x/passport-login/web/sms/send")
+        }
+        return json["data"].asObject()["captcha_key"].string()
+    }
+
+    /** 手机号 + 短信验证码登录。 */
+    suspend fun loginWithSms(tel: String, cid: Int, code: String, captchaKey: String): LoginResult {
+        val json = session.postForm(
+            "/x/passport-login/web/login/sms",
+            form = mapOf(
+                "cid" to cid.toString(),
+                "tel" to tel,
+                "code" to code,
+                "source" to "main_web",
+                "captcha_key" to captchaKey,
+                "go_url" to "https://www.bilibili.com",
+                "keep" to "true",
+            ),
+            base = BiliSession.PASSPORT,
+            referer = "${BiliSession.PASSPORT}/login",
+        )
+        return interpretLogin(json)
+    }
+
+    private fun interpretLogin(json: JsonObject): LoginResult {
+        val code = json["code"].int()
+        if (code != 0) {
+            return LoginResult(false, json["message"].string().ifEmpty { "登录失败（$code）" })
+        }
+        val data = json["data"].asObject()
+        val status = data["status"].int()
+        val message = data["message"].string()
+        return when {
+            status == 2 -> LoginResult(
+                success = false,
+                message = message.ifEmpty { "本次登录环境存在风险，需使用手机号验证" },
+                needRiskVerify = true,
+            )
+            session.cookie("SESSDATA").isNullOrEmpty() -> LoginResult(false, message.ifEmpty { "登录失败：未取得登录 Cookie" })
+            else -> LoginResult(true, "")
         }
     }
 

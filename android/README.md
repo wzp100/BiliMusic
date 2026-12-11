@@ -119,7 +119,10 @@ app/build/outputs/apk/debug/app-debug.apk
 - 离线下载：按设置音质解析音源、进度、取消、失败重试、删除、清空；播放时优先使用本地文件
 - WebDAV 双向同步：歌单与「我喜欢」，兼容 Electron / Apple 版 `bilimusic/sync.json`，
   支持双向合并、上传 / 下载覆盖、ETag 冲突检测与自动同步
-- 扫码登录、退出登录
+- 登录：扫码、密码、短信验证码三种方式
+  - 扫码：二维码 180 秒后失效，过期或轮询超时后自动换一张，并显示剩余时间
+  - 密码 / 短信：先向 B 站申请人机验证参数，在应用内 WebView 里完成极验后提交
+- 退出登录
 - 设置：主题、播放音质、下载音质、自动播放、歌词显示、歌单导入 / 导出、WebDAV 配置
 
 ## 与其它端的关系
@@ -128,11 +131,19 @@ app/build/outputs/apk/debug/app-debug.apk
 WBI 签名、首页 Cookie 预热、扫码轮询、歌词标题清洗、资料库墓碑与合并算法也保持一致。
 B 站接口在原生端没有 Electron 主进程那层代理，改为在 OkHttp 里统一注入 Referer / Origin / UA 与 Cookie。
 
+密码与短信登录的人机验证目前只有极验一种（`/x/passport-login/captcha` 返回 `type=geetest`），
+没有可以直接显示的图片验证码，所以用 WebView 加载 `assets/geetest.html` 完成验证。
+极验官方 CDN 上的加载脚本已经下线，`assets/gt.js` 是随应用打包的极验 v3 加载器
+（v0.4.8，Geetest Inc.），界面脚本仍从 `static.geetest.com` 加载。
+接口参数参考 [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect) 的登录文档。
+
 ## 当前边界
 
 - 已通过命令行编译打包与单元测试，并在华为 Mate 40 Pro（NOH-AN00）上安装运行：
   首页数据与封面加载正常，点击曲目可以起播并推进进度。
-- 登录、离线下载、WebDAV 同步、歌词匹配等还没有在设备上走过完整流程。
+- 登录页的扫码自动刷新、密码与验证码页签、人机验证入口已在设备上确认可见；
+  极验弹窗没能通过自动化点击打开，密码 / 短信登录的完整流程还需要手动验证。
+- 离线下载、WebDAV 同步、歌词匹配等还没有在设备上走过完整流程。
 - WBI 签名算法已用同一份实现对 B 站线上搜索接口验证（返回 code = 0）。
 - 仅面向手机竖屏布局，没有针对平板 / 横屏做自适应。
 - 下载目录固定为应用专属外部目录（`Android/data/<包名>/files/downloads`），不支持自定义目录与迁移。
