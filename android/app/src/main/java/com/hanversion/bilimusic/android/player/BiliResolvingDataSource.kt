@@ -12,6 +12,7 @@ import java.io.IOException
  * 这样队列可以整批交给 ExoPlayer，音源在真正播放到该曲目时才解析，
  * 起播、切歌与自动连播共用同一条链路。
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class BiliResolvingDataSource(
     private val upstream: DataSource,
     private val resolver: TrackResolver,
