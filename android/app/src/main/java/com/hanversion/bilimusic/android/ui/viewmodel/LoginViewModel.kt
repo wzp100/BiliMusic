@@ -298,9 +298,9 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
         if (state.value.webPage == null || state.value.submitting) return
         val cookies = LoginProtocol.webCookies(header)
         if (cookies.isEmpty()) return showError("还未收到登录结果，请在本页完成验证后重试")
-        api = auth.newLogin()
-        api.session.cookieJar.saveFromResponse(PersistentCookieJar.NAV, cookies)
-        checkLogin()
+        val webLogin = auth.newLogin()
+        webLogin.session.cookieJar.saveFromResponse(PersistentCookieJar.NAV, cookies)
+        submit(Action.CHECK) { confirm(webLogin) }
     }
 
     fun checkLogin() {
@@ -315,9 +315,9 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
         }
     }
 
-    private suspend fun confirm() {
-        _state.update { it.copy(action = Action.CHECK, retryCheck = api.session.cookieJar.hasSession()) }
-        auth.confirmLogin(api)
+    private suspend fun confirm(login: BiliApi = api) {
+        _state.update { it.copy(action = Action.CHECK, retryCheck = login.session.cookieJar.hasSession()) }
+        auth.confirmLogin(login)
         _state.update { it.copy(succeeded = true, retryCheck = false, webPage = null, message = "") }
     }
 

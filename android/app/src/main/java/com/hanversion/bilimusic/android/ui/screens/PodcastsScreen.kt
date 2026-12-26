@@ -32,8 +32,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -63,10 +61,11 @@ class PodcastsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            auth.state.map { it.mid to it.loading }.distinctUntilChanged().collect { (mid, loading) ->
+            auth.state.collect { account ->
                 request?.cancel()
-                _state.value = UiState(loading = loading || mid > 0, needsLogin = !loading && mid == 0L)
-                if (!loading && mid > 0) refresh()
+                val ready = account.isLoggedIn && !account.loading && !account.checkFailed
+                _state.value = UiState(loading = account.loading || ready, needsLogin = !account.isLoggedIn)
+                if (ready) refresh()
             }
         }
     }
