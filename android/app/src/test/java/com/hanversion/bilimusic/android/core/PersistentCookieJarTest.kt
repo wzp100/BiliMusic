@@ -105,4 +105,47 @@ class PersistentCookieJarTest {
         assertNull(jar.cookie("bili_jct"))
         assertEquals("xyz", jar.cookie("buvid3"))
     }
+
+    @Test
+    fun cancelledLoginNeverChangesTheActiveAccount() {
+        val (jar, file) = jar()
+        jar.saveFromResponse(api, listOf(
+            parse(api, "SESSDATA=active; Domain=.bilibili.com; Path=/; HttpOnly"),
+            parse(api, "buvid3=device; Domain=.bilibili.com; Path=/"),
+        ))
+        val attempt = jar.forLogin()
+        assertFalse(attempt.hasSession())
+        assertEquals("device", attempt.cookie("buvid3"))
+        attempt.saveFromResponse(passport, listOf(parse(passport, "SESSDATA=next; Domain=.bilibili.com; Path=/")))
+        assertTrue(attempt.hasSession())
+        assertEquals("active", jar.cookie("SESSDATA"))
+        assertEquals("active", PersistentCookieJar(file).cookie("SESSDATA"))
+        jar.clearLoginCookies()
+        assertFalse(PersistentCookieJar(file).hasSession())
+    }
+
+    @Test
+    fun acceptingLoginReplacesOldAccountAndSurvivesRestart() {
+        val (jar, file) = jar()
+        jar.saveFromResponse(api, listOf(parse(api, "bili_jct=old; Domain=.bilibili.com; Path=/")))
+        val attempt = jar.forLogin()
+        attempt.saveFromResponse(passport, listOf(
+            parse(passport, "SESSDATA=new; Domain=.bilibili.com; Path=/; Secure; HttpOnly"),
+            parse(passport, "DedeUserID=2; Domain=.bilibili.com; Path=/"),
+        ))
+        jar.acceptLogin(attempt)
+        val restored = PersistentCookieJar(file)
+        assertTrue(restored.hasSession())
+        assertNull(restored.cookie("bili_jct"))
+        assertEquals("2", restored.cookie("DedeUserID"))
+        assertEquals("new", restored.cookie("SESSDATA"))
+    }
+
+    @Test(expected = BiliError.Unsupported::class)
+    fun passportOnlySessionCannotAuthenticateApi() {
+        val (jar, _) = jar()
+        val attempt = jar.forLogin()
+        attempt.saveFromResponse(passport, listOf(parse(passport, "SESSDATA=wrong; Path=/")))
+        jar.acceptLogin(attempt)
+    }
 }

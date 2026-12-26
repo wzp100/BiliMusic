@@ -92,6 +92,10 @@ class SettingsViewModel @Inject constructor(
         emit("已退出登录")
     }
 
+    fun checkLogin() {
+        viewModelScope.launch { auth.refresh() }
+    }
+
     fun saveWebDav(config: WebDavConfig) {
         viewModelScope.launch {
             val warning = sync.saveConfig(config)
@@ -216,7 +220,14 @@ fun SettingsScreen(
             item {
                 ListItem(
                     headlineContent = { Text(auth.username) },
-                    supportingContent = { Text(if (auth.isLoggedIn) "已登录 Bilibili" else "登录后同步收藏夹、历史与关注动态") },
+                    supportingContent = {
+                        Text(when {
+                            auth.loading -> "正在检查登录状态…"
+                            auth.checkFailed -> "暂时无法确认登录状态，请检查网络后重试"
+                            auth.isLoggedIn -> "已登录 Bilibili"
+                            else -> "登录后同步收藏夹、历史与关注动态"
+                        })
+                    },
                     leadingContent = {
                         if (auth.avatar.isNotEmpty()) {
                             AsyncImage(
@@ -230,10 +241,14 @@ fun SettingsScreen(
                         }
                     },
                     trailingContent = {
-                        if (auth.isLoggedIn) {
-                            TextButton(onClick = viewModel::logout) { Text("退出") }
-                        } else {
-                            Button(onClick = onOpenLogin) { Text("登录") }
+                        when {
+                            auth.loading -> Unit
+                            auth.checkFailed -> Row {
+                                TextButton(onClick = viewModel::checkLogin) { Text("重试") }
+                                TextButton(onClick = viewModel::logout) { Text("退出") }
+                            }
+                            auth.isLoggedIn -> TextButton(onClick = viewModel::logout) { Text("退出") }
+                            else -> Button(onClick = onOpenLogin) { Text("登录") }
                         }
                     },
                 )

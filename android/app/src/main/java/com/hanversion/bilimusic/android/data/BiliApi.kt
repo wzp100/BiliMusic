@@ -2,6 +2,7 @@ package com.hanversion.bilimusic.android.data
 
 import com.hanversion.bilimusic.android.core.BiliError
 import com.hanversion.bilimusic.android.core.BiliSession
+import com.hanversion.bilimusic.android.core.PersistentCookieJar
 import com.hanversion.bilimusic.android.core.RsaEncrypt
 import com.hanversion.bilimusic.android.core.asArray
 import com.hanversion.bilimusic.android.core.asObject
@@ -61,7 +62,7 @@ data class QrCode(val url: String, val key: String)
 sealed class QrPollStatus {
     data object Pending : QrPollStatus()
     data object Scanned : QrPollStatus()
-    data class Confirmed(val url: String) : QrPollStatus()
+    data object Confirmed : QrPollStatus()
     data object Expired : QrPollStatus()
     data class Failed(val message: String) : QrPollStatus()
 }
@@ -77,13 +78,6 @@ data class CaptchaChallenge(
 /** 登录公钥与盐值；盐值有效期只有 20 秒。 */
 data class LoginKey(val salt: String, val publicKey: String)
 
-data class LoginResult(
-    val success: Boolean,
-    val message: String,
-    /** B 站判定登录环境有风险，要求改用手机号验证。 */
-    val needRiskVerify: Boolean = false,
-)
-
 data class Country(val id: Int, val name: String, val code: String)
 
 /**
@@ -94,13 +88,14 @@ data class Country(val id: Int, val name: String, val code: String)
  */
 @Singleton
 class BiliApi @Inject constructor(
-    private val session: BiliSession,
+    internal val session: BiliSession,
 ) {
 
     // MARK: - 用户
 
     suspend fun nav(): UserInfo {
         val data = session.send("/x/web-interface/nav").asObject()
+        if (data["isLogin"].string().isBlank()) throw BiliError.Decode("无法确认账号状态")
         return UserInfo(
             isLogin = data["isLogin"].bool(),
             mid = data["mid"].long(),
@@ -109,6 +104,22 @@ class BiliApi @Inject constructor(
             vipType = data["vipType"].int(),
             vipStatus = data["vipStatus"].int(),
         )
+    }
+
+    internal suspend fun verifiedUser(): UserInfo {
+        if (!session.cookieJar.hasSession()) throw BiliError.Unsupported("未收到登录凭据，请继续验证或使用网页登录")
+        val user = try {
+            nav()
+        } catch (error: BiliError.Api) {
+            if (error.code != -101) throw error
+            throw BiliError.Unsupported("B 站尚未确认登录，请重新检查或继续验证")
+        }
+        val cookieMid = session.cookieJar.loadForRequest(PersistentCookieJar.NAV)
+            .firstOrNull { it.name == "DedeUserID" }?.value?.toLongOrNull()
+        if (!user.isLogin || user.mid <= 0 || (cookieMid != null && cookieMid != user.mid)) {
+            throw BiliError.Unsupported("未能确认登录账号，请重试")
+        }
+        return user
     }
 
     // MARK: - 搜索
@@ -829,23 +840,12 @@ class BiliApi @Inject constructor(
             base = BiliSession.PASSPORT,
             referer = "${BiliSession.PASSPORT}/login",
         ).asObject()
-        return QrCode(value["url"].string(), value["qrcode_key"].string())
-    }
-
-    suspend fun pollQrCode(key: String): QrPollStatus {
-        val json = session.pollQrCode(key)
-        val payload = json["data"].asObject()
-        val code = payload["code"].int().takeIf { it != 0 } ?: json["code"].int()
-        return when (code) {
-            86100 -> QrPollStatus.Pending
-            86090 -> QrPollStatus.Scanned
-            0 -> QrPollStatus.Confirmed(payload["url"].string())
-            86038 -> QrPollStatus.Expired
-            else -> QrPollStatus.Failed(
-                payload["message"].stringOrNull() ?: json["message"].string().ifEmpty { "登录失败" },
-            )
+        return QrCode(value["url"].string(), value["qrcode_key"].string()).also {
+            if (it.url.isBlank() || it.key.isBlank()) throw BiliError.Decode("未取得二维码，请重试")
         }
     }
+
+    suspend fun pollQrCode(key: String) = LoginProtocol.qr(session.pollQrCode(key))
 
     // MARK: - 密码 / 短信登录
     //
@@ -853,7 +853,16 @@ class BiliApi @Inject constructor(
     // 验证结果 validate / seccode 连同登录密钥 token 一起提交。
 
     /** 申请人机验证参数。 */
-    suspend fun loginCaptcha(): CaptchaChallenge {
+    suspend fun loginCaptcha(forVerification: Boolean = false): CaptchaChallenge {
+        if (forVerification) {
+            val data = LoginProtocol.checkedData(passportForm("/x/safecenter/captcha/pre", mapOf("source" to "risk")))
+            return CaptchaChallenge(
+                token = data["recaptcha_token"].string(),
+                type = data["recaptcha_type"].string(),
+                gt = data["gee_gt"].string(),
+                challenge = data["gee_challenge"].string(),
+            ).validated()
+        }
         val data = session.send(
             "/x/passport-login/captcha",
             base = BiliSession.PASSPORT,
@@ -866,7 +875,14 @@ class BiliApi @Inject constructor(
             type = data["type"].string(),
             gt = geetest["gt"].string(),
             challenge = geetest["challenge"].string(),
-        )
+        ).validated()
+    }
+
+    private fun CaptchaChallenge.validated(): CaptchaChallenge {
+        if (gt.isBlank() || challenge.isBlank() || token.isBlank()) {
+            throw BiliError.Unsupported("当前验证方式需要使用 B 站网页登录")
+        }
+        return this
     }
 
     suspend fun loginKey(): LoginKey {
@@ -900,7 +916,7 @@ class BiliApi @Inject constructor(
     ): LoginResult {
         val key = loginKey()
         val encrypted = RsaEncrypt.encrypt(key.publicKey, key.salt + password)
-        val json = session.postForm(
+        val json = passportForm(
             "/x/passport-login/web/login",
             form = mapOf(
                 "username" to username,
@@ -913,10 +929,8 @@ class BiliApi @Inject constructor(
                 "source" to "main_web",
                 "go_url" to "https://www.bilibili.com",
             ),
-            base = BiliSession.PASSPORT,
-            referer = "${BiliSession.PASSPORT}/login",
         )
-        return interpretLogin(json)
+        return LoginProtocol.login(json)
     }
 
     /** 发送短信验证码，返回短信登录用的 captcha_key。 */
@@ -927,7 +941,7 @@ class BiliApi @Inject constructor(
         validate: String,
         seccode: String,
     ): String {
-        val json = session.postForm(
+        val json = passportForm(
             "/x/passport-login/web/sms/send",
             form = mapOf(
                 "cid" to cid.toString(),
@@ -938,19 +952,13 @@ class BiliApi @Inject constructor(
                 "validate" to validate,
                 "seccode" to seccode,
             ),
-            base = BiliSession.PASSPORT,
-            referer = "${BiliSession.PASSPORT}/login",
         )
-        val code = json["code"].int()
-        if (code != 0) {
-            throw BiliError.Api(code, json["message"].string().ifEmpty { "发送失败" }, "/x/passport-login/web/sms/send")
-        }
-        return json["data"].asObject()["captcha_key"].string()
+        return LoginProtocol.smsKey(json)
     }
 
     /** 手机号 + 短信验证码登录。 */
     suspend fun loginWithSms(tel: String, cid: Int, code: String, captchaKey: String): LoginResult {
-        val json = session.postForm(
+        val json = passportForm(
             "/x/passport-login/web/login/sms",
             form = mapOf(
                 "cid" to cid.toString(),
@@ -961,29 +969,37 @@ class BiliApi @Inject constructor(
                 "go_url" to "https://www.bilibili.com",
                 "keep" to "true",
             ),
-            base = BiliSession.PASSPORT,
-            referer = "${BiliSession.PASSPORT}/login",
         )
-        return interpretLogin(json)
+        return LoginProtocol.login(json)
     }
 
-    private fun interpretLogin(json: JsonObject): LoginResult {
-        val code = json["code"].int()
-        if (code != 0) {
-            return LoginResult(false, json["message"].string().ifEmpty { "登录失败（$code）" })
-        }
-        val data = json["data"].asObject()
-        val status = data["status"].int()
-        val message = data["message"].string()
-        return when {
-            status == 2 -> LoginResult(
-                success = false,
-                message = message.ifEmpty { "本次登录环境存在风险，需使用手机号验证" },
-                needRiskVerify = true,
-            )
-            session.cookie("SESSDATA").isNullOrEmpty() -> LoginResult(false, message.ifEmpty { "登录失败：未取得登录 Cookie" })
-            else -> LoginResult(true, "")
-        }
+    private suspend fun passportForm(path: String, form: Map<String, String>) =
+        session.postForm(path, form, base = BiliSession.PASSPORT, referer = "${BiliSession.PASSPORT}/login")
+
+    suspend fun sendVerificationSms(
+        phone: PhoneChallenge, captcha: CaptchaChallenge, validate: String, seccode: String,
+    ): String = LoginProtocol.smsKey(passportForm(
+        "/x/safecenter/common/sms/send",
+        mapOf(
+            "tmp_code" to phone.temporaryCode, "sms_type" to "loginTelCheck",
+            "recaptcha_token" to captcha.token, "gee_challenge" to captcha.challenge,
+            "gee_validate" to validate, "gee_seccode" to seccode,
+        ),
+    ))
+
+    suspend fun verifyPhone(phone: PhoneChallenge, key: String, smsCode: String) {
+        val data = LoginProtocol.checkedData(passportForm(
+            "/x/safecenter/login/tel/verify",
+            mapOf(
+                "tmp_code" to phone.temporaryCode, "request_id" to phone.requestId,
+                "captcha_key" to key, "code" to smsCode, "type" to "loginTelCheck", "source" to "risk",
+            ),
+        ))
+        val code = data["code"].string().takeIf { it.isNotBlank() }
+            ?: throw BiliError.Decode("未收到手机验证结果，请返回 B 站验证页继续")
+        LoginProtocol.checkedData(passportForm(
+            "/x/passport-login/web/exchange_cookie", mapOf("source" to "risk", "code" to code),
+        ))
     }
 
     companion object {

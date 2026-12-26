@@ -34,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -124,6 +126,9 @@ fun BiliMusicRoot(
         }
     }
     LaunchedEffect(Unit) { auth.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!loginOpen && auth.state.value.checkFailed) scope.launch { auth.refresh() }
+    }
     LaunchedEffect(Unit) {
         player.toast.collect { snackbarHostState.showSnackbar(it) }
     }
@@ -327,7 +332,10 @@ fun BiliMusicRoot(
     if (loginOpen) {
         LoginSheet(
             onDismiss = { loginOpen = false },
-            onSuccess = { loginOpen = false },
+            onSuccess = {
+                loginOpen = false
+                scope.launch { snackbarHostState.showSnackbar("登录成功") }
+            },
         )
     }
 }

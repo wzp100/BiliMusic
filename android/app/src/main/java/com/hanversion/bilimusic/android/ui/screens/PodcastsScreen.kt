@@ -28,9 +28,12 @@ import com.hanversion.bilimusic.android.ui.components.LoadingBox
 import com.hanversion.bilimusic.android.ui.components.TrackRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -56,14 +59,26 @@ class PodcastsViewModel @Inject constructor(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     val playerState: StateFlow<PlayerState> = player.state
+    private var request: Job? = null
 
     init {
-        refresh()
+        viewModelScope.launch {
+            auth.state.map { it.mid to it.loading }.distinctUntilChanged().collect { (mid, loading) ->
+                request?.cancel()
+                _state.value = UiState(loading = loading || mid > 0, needsLogin = !loading && mid == 0L)
+                if (!loading && mid > 0) refresh()
+            }
+        }
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+        request?.cancel()
+        if (auth.state.value.checkFailed) {
+            viewModelScope.launch { auth.refresh() }
+            return
+        }
+        request = viewModelScope.launch {
+            _state.update { it.copy(loading = true, loadingMore = false, error = null) }
             if (!auth.state.value.isLoggedIn) {
                 _state.update { it.copy(loading = false, needsLogin = true, videos = emptyList()) }
                 return@launch
@@ -88,8 +103,8 @@ class PodcastsViewModel @Inject constructor(
 
     fun loadMore() {
         val current = _state.value
-        if (current.loadingMore || !current.hasMore || current.loading) return
-        viewModelScope.launch {
+        if (!auth.state.value.isLoggedIn || current.loadingMore || !current.hasMore || current.loading) return
+        request = viewModelScope.launch {
             _state.update { it.copy(loadingMore = true) }
             try {
                 val page = api.followingVideos(offset = current.offset)
@@ -112,6 +127,8 @@ class PodcastsViewModel @Inject constructor(
 
     fun play(track: Track) = player.play(track)
 
+    val account = auth.state
+
     fun playAll() = player.playAll(_state.value.videos.map { it.toTrack() })
 }
 
@@ -125,6 +142,7 @@ fun PodcastsScreen(
     viewModel: PodcastsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -139,6 +157,7 @@ fun PodcastsScreen(
     ) { padding ->
         when {
             state.loading -> LoadingBox(Modifier.padding(padding))
+            account.checkFailed -> ErrorBox("暂时无法确认登录状态", viewModel::refresh, Modifier.padding(padding))
             state.needsLogin -> EmptyBox(
                 message = "登录后可以查看关注 UP 主的最新动态",
                 modifier = Modifier.padding(padding),

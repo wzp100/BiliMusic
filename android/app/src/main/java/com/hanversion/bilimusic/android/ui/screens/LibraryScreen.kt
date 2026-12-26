@@ -67,6 +67,7 @@ import com.hanversion.bilimusic.android.ui.components.SectionHeader
 import com.hanversion.bilimusic.android.ui.components.TrackRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,11 +122,32 @@ class LibraryViewModel @Inject constructor(
 
     private var historyRequested = false
     private var foldersRequested = false
+    private var historyJob: Job? = null
+    private var foldersJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            var previous = auth.state.value.mid
+            auth.state.collect { account ->
+                if (account.mid != previous) {
+                    previous = account.mid
+                    historyJob?.cancel()
+                    foldersJob?.cancel()
+                    historyRequested = false
+                    foldersRequested = false
+                    _history.value = HistoryState()
+                    _folders.value = emptyList()
+                    _foldersLoading.value = false
+                }
+            }
+        }
+    }
 
     fun loadHistory(force: Boolean = false) {
-        if (historyRequested && !force) return
+        if (!auth.state.value.isLoggedIn || (historyRequested && !force)) return
         historyRequested = true
-        viewModelScope.launch {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             _history.update { it.copy(loading = true, error = null) }
             try {
                 val page = api.history(HistoryCursor())
@@ -144,7 +166,7 @@ class LibraryViewModel @Inject constructor(
     fun loadMoreHistory() {
         val current = _history.value
         if (current.loading || current.loadingMore || !current.hasMore) return
-        viewModelScope.launch {
+        historyJob = viewModelScope.launch {
             _history.update { it.copy(loadingMore = true) }
             try {
                 val page = api.history(current.cursor)
@@ -173,14 +195,24 @@ class LibraryViewModel @Inject constructor(
             return
         }
         foldersRequested = true
-        viewModelScope.launch {
+        foldersJob?.cancel()
+        foldersJob = viewModelScope.launch {
             _foldersLoading.value = true
-            _folders.value = runCatching { api.folders(mid) }.getOrDefault(emptyList())
+            _folders.value = try {
+                api.folders(mid)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                emptyList()
+            }
             _foldersLoading.value = false
         }
     }
 
     fun refresh() {
+        if (auth.state.value.checkFailed) {
+            viewModelScope.launch { auth.refresh() }
+            return
+        }
         loadFolders(force = true)
         if (auth.state.value.isLoggedIn) loadHistory(force = true)
     }
@@ -234,7 +266,7 @@ fun LibraryScreen(
     var newDescription by remember { mutableStateOf("") }
     val tab = LibraryTab.entries[tabIndex]
 
-    LaunchedEffect(tab, authState.isLoggedIn) {
+    LaunchedEffect(tab, authState.mid) {
         when (tab) {
             LibraryTab.HISTORY -> if (authState.isLoggedIn) viewModel.loadHistory()
             LibraryTab.PLAYLISTS -> if (authState.isLoggedIn) viewModel.loadFolders()
@@ -351,7 +383,11 @@ fun LibraryScreen(
                         )
                     }
                     item { SectionHeader(title = "B 站收藏夹") }
-                    if (!authState.isLoggedIn) {
+                    if (authState.loading) {
+                        item { LoadingBox(Modifier.padding(32.dp)) }
+                    } else if (authState.checkFailed) {
+                        item { ErrorBox("暂时无法确认登录状态", viewModel::refresh) }
+                    } else if (!authState.isLoggedIn) {
                         item {
                             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 Text(
@@ -392,6 +428,8 @@ fun LibraryScreen(
                     }
                 }
                 LibraryTab.HISTORY -> when {
+                    authState.loading -> LoadingBox()
+                    authState.checkFailed -> ErrorBox("暂时无法确认登录状态", viewModel::refresh)
                     !authState.isLoggedIn -> EmptyBox(
                         message = "登录后可以查看 B 站官方历史记录",
                         actionLabel = "登录",

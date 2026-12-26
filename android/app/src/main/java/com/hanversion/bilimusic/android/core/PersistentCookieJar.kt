@@ -1,12 +1,12 @@
 package com.hanversion.bilimusic.android.core
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -30,7 +30,7 @@ private data class StoredCookie(
     val hostOnly: Boolean,
 )
 
-class PersistentCookieJar(private val file: File) : CookieJar {
+class PersistentCookieJar(private val file: File? = null) : CookieJar {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val cookies = ConcurrentHashMap<String, StoredCookie>()
@@ -55,6 +55,7 @@ class PersistentCookieJar(private val file: File) : CookieJar {
         if (changed) persist()
     }
 
+    @Synchronized
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         val now = System.currentTimeMillis()
         return cookies.values
@@ -62,7 +63,7 @@ class PersistentCookieJar(private val file: File) : CookieJar {
             .map { it.toCookie() }
     }
 
-    /** 取任意域名下指定名称的 Cookie（登录态与 CSRF 读取用）。 */
+    @Synchronized
     fun cookie(name: String): String? =
         cookies.values.firstOrNull { it.name == name && it.expiresAt > System.currentTimeMillis() }?.value
 
@@ -72,7 +73,29 @@ class PersistentCookieJar(private val file: File) : CookieJar {
         return loadForRequest(parsed).joinToString("; ") { "${it.name}=${it.value}" }
     }
 
-    /** 退出登录：清掉 bilibili.com 下的全部 Cookie。 */
+    @Synchronized
+    fun forLogin(): PersistentCookieJar = PersistentCookieJar().also { pending ->
+        cookies.values.filter { it.name !in LOGIN_COOKIES && it.expiresAt > System.currentTimeMillis() && it.matches(PASSPORT) }
+            .forEach { pending.cookies[keyOf(it)] = it }
+    }
+
+    fun hasSession(): Boolean = loadForRequest(NAV).any { it.name == "SESSDATA" && it.value.isNotBlank() }
+
+    @Synchronized
+    fun acceptLogin(pending: PersistentCookieJar) {
+        if (!pending.hasSession()) throw BiliError.Unsupported("登录已过期，请重新登录")
+        val previous = cookies.toMap()
+        cookies.entries.removeAll { it.value.name in LOGIN_COOKIES }
+        for (cookie in pending.cookies.values) {
+            if (cookie.matches(NAV) || cookie.matches(PASSPORT)) cookies[keyOf(cookie)] = cookie
+        }
+        if (!persist()) {
+            cookies.clear()
+            cookies.putAll(previous)
+            throw BiliError.Unsupported("无法保存登录状态，请检查设备存储空间后重试")
+        }
+    }
+
     @Synchronized
     fun clear() {
         cookies.clear()
@@ -81,8 +104,7 @@ class PersistentCookieJar(private val file: File) : CookieJar {
 
     @Synchronized
     fun clearLoginCookies() {
-        val names = setOf("SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid")
-        val keys = cookies.entries.filter { it.value.name in names }.map { it.key }
+        val keys = cookies.entries.filter { it.value.name in LOGIN_COOKIES }.map { it.key }
         keys.forEach { cookies.remove(it) }
         persist()
     }
@@ -137,6 +159,7 @@ class PersistentCookieJar(private val file: File) : CookieJar {
 
     @Synchronized
     private fun load() {
+        val file = file ?: return
         if (!file.exists()) return
         runCatching {
             val list = json.decodeFromString<List<StoredCookie>>(file.readText())
@@ -146,8 +169,9 @@ class PersistentCookieJar(private val file: File) : CookieJar {
     }
 
     @Synchronized
-    private fun persist() {
-        runCatching {
+    private fun persist(): Boolean {
+        val file = file ?: return true
+        return runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(json.encodeToString(cookies.values.toList()))
@@ -155,6 +179,12 @@ class PersistentCookieJar(private val file: File) : CookieJar {
                 file.writeText(tmp.readText())
                 tmp.delete()
             }
-        }
+        }.isSuccess
+    }
+
+    companion object {
+        val LOGIN_COOKIES = setOf("SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid")
+        val PASSPORT = "${BiliSession.PASSPORT}/login".toHttpUrl()
+        val NAV = "${BiliSession.API}/x/web-interface/nav".toHttpUrl()
     }
 }

@@ -34,12 +34,14 @@ import javax.inject.Singleton
  * Cookie 持久化到应用私有目录，扫码登录后可直接复用。
  */
 @Singleton
-class BiliSession @Inject constructor(
-    @ApplicationContext context: Context,
+class BiliSession internal constructor(
+    val cookieJar: PersistentCookieJar,
+    private val transport: OkHttpClient = OkHttpClient(),
 ) {
-    val cookieJar = PersistentCookieJar(File(context.filesDir, "cookies.json"))
+    @Inject constructor(@ApplicationContext context: Context) :
+        this(PersistentCookieJar(sessionFile(context)))
 
-    val client: OkHttpClient = OkHttpClient.Builder()
+    val client: OkHttpClient = transport.newBuilder()
         .cookieJar(cookieJar)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
@@ -50,13 +52,18 @@ class BiliSession @Inject constructor(
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/json, text/plain, */*")
                 .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-                .header("Origin", "https://www.bilibili.com")
+                .header("Origin", if (original.url.host == "passport.bilibili.com") PASSPORT else "https://www.bilibili.com")
             if (original.header("Referer") == null) {
                 builder.header("Referer", "https://www.bilibili.com")
             }
             chain.proceed(builder.build())
         }
         .build()
+
+    internal fun forLogin(): BiliSession = BiliSession(
+        cookieJar.forLogin(),
+        transport.newBuilder().callTimeout(20, TimeUnit.SECONDS).retryOnConnectionFailure(false).build(),
+    )
 
     /** 扫码轮询不能跟随 302：登录 Cookie 就在重定向响应里下发。 */
     private val noRedirectClient: OkHttpClient = client.newBuilder()
@@ -81,9 +88,8 @@ class BiliSession @Inject constructor(
         _user.value = user
     }
 
-    fun csrfToken(): String? = cookieJar.cookie("bili_jct")
-
-    fun cookie(name: String): String? = cookieJar.cookie(name)
+    fun csrfToken(): String? = cookieJar.loadForRequest(PersistentCookieJar.NAV)
+        .firstOrNull { it.name == "bili_jct" }?.value
 
     fun clearLoginCookies() {
         cookieJar.clearLoginCookies()
@@ -176,7 +182,7 @@ class BiliSession @Inject constructor(
         response.use {
             val text = it.body?.string() ?: ""
             runCatching { Json.parseToJsonElement(text).asObject() }.getOrNull()
-                ?: throw BiliError.Decode("非 JSON 响应：${text.take(120)}")
+                ?: throw BiliError.Decode("登录服务响应异常（HTTP ${it.code}），请稍后重试")
         }
     }
 
@@ -202,7 +208,7 @@ class BiliSession @Inject constructor(
         response.use {
             val text = it.body?.string() ?: ""
             val json = runCatching { Json.parseToJsonElement(text) }.getOrNull()
-            val obj = json?.asObject() ?: throw BiliError.Decode("非 JSON 响应：${text.take(120)}")
+            val obj = json as? JsonObject ?: throw BiliError.Decode("服务响应异常（HTTP ${it.code}）")
             val code = obj["code"].int()
             if (code != 0 && !allowNonZeroCode) {
                 throw BiliError.Api(code, obj["message"].string().ifEmpty { "未知错误" }, path)
@@ -300,7 +306,7 @@ class BiliSession @Inject constructor(
     /** 轮询扫码状态。登录成功时服务端会下发 Cookie，由 CookieJar 吸收。 */
     suspend fun pollQrCode(key: String): JsonObject = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("$PASSPORT/x/passport-login/web/qrcode/poll?qrcode_key=$key")
+            .url(buildUrl(PASSPORT, "/x/passport-login/web/qrcode/poll", mapOf("qrcode_key" to key)))
             .header("Referer", "$PASSPORT/login")
             .build()
         val response = try {
@@ -314,7 +320,7 @@ class BiliSession @Inject constructor(
             if (isRedirect && it.headers.values("Set-Cookie").isNotEmpty()) {
                 return@withContext buildJsonObject {
                     put("code", 0)
-                    put("url", it.header("Location") ?: "")
+                    put("data", buildJsonObject { put("code", 0) })
                 }
             }
             runCatching { Json.parseToJsonElement(text).asObject() }.getOrNull()
@@ -323,6 +329,13 @@ class BiliSession @Inject constructor(
     }
 
     companion object {
+        private fun sessionFile(context: Context): File {
+            val current = File(context.noBackupFilesDir, "cookies.json")
+            val legacy = File(context.filesDir, current.name)
+            if (!current.exists() && legacy.exists() && !legacy.renameTo(current)) return legacy
+            return current
+        }
+
         const val API = "https://api.bilibili.com"
         const val PASSPORT = "https://passport.bilibili.com"
         const val MUSIC_RANK_PAGE = "https://www.bilibili.com/v/popular/rank/music"
