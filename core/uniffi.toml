@@ -1,0 +1,8 @@
+[bindings.kotlin]
+package_name = "music.bili.core"
+cdylib_name = "bilimusic_core"
+android = true
+
+[bindings.swift]
+module_name = "BiliMusicCore"
+ffi_module_name = "BiliMusicCoreFFI"

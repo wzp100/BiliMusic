@@ -1,0 +1,97 @@
+name: BiliMusic
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  developmentLanguage: zh-Hans
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: 2.0.0
+    CURRENT_PROJECT_VERSION: 20000
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targetTemplates:
+  Native:
+    type: application
+    productName: BiliMusic
+    sources:
+      - App
+      - UI
+      - Platform
+      - ../../build/bindings/swift/BiliMusicCore.swift
+      - ../../build/design/apple/AppleTheme.swift
+      - ../../build/design/apple/Assets.xcassets
+      - path: ../../build/apple/fixtures
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        PRODUCT_NAME: BiliMusic
+        OTHER_LDFLAGS: "$(inherited) -lc++ -lz -framework SystemConfiguration -framework Security"
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: "fixtures"
+    dependencies:
+      - framework: ../../build/apple/BiliMusicCore.xcframework
+        embed: false
+  Scenarios:
+    type: bundle.ui-testing
+    sources:
+      - Tests
+      - ../../tests/scenarios/ui.json
+targets:
+  BiliMusic-iOS:
+    templates: [Native]
+    platform: iOS
+    sources:
+      - iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_FILE: iOS/Info.plist
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+    scheme:
+      testTargets: [BiliMusic-iOSTests]
+  BiliMusic-macOS:
+    templates: [Native]
+    platform: macOS
+    sources:
+      - macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+        ENABLE_HARDENED_RUNTIME: YES
+    scheme:
+      testTargets: [BiliMusic-macOSTests]
+  BiliMusic-iOSTests:
+    templates: [Scenarios]
+    platform: iOS
+    sources:
+      - ../../build/ui-tests/ios/GeneratedScenarios.swift
+    dependencies:
+      - target: BiliMusic-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.ios.uitests
+        TEST_TARGET_NAME: BiliMusic-iOS
+  BiliMusic-macOSTests:
+    templates: [Scenarios]
+    platform: macOS
+    sources:
+      - ../../build/ui-tests/macos/GeneratedScenarios.swift
+    dependencies:
+      - target: BiliMusic-macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanversion.bilimusic.uitests
+        TEST_TARGET_NAME: BiliMusic-macOS

@@ -1,0 +1,806 @@
+{
+  "auth.captcha": [
+    {"tap":"nav.settings"},
+    {"tap":"auth.captcha"},
+    {"on":"auth.status","text":"请完成验证"},
+    {"expect":"auth.challenge"}
+  ],
+  "auth.logout": [
+    {"tap":"nav.settings"},
+    {"tap":"auth.refresh"},
+    {"on":"auth.status","text":"样例听众"},
+    {"tap":"auth.logout"},
+    {"on":"auth.status","text":"未登录"},
+    {"absent":"auth.logout"}
+  ],
+  "auth.password": [
+    {"tap":"nav.settings"},
+    {"input":"auth.username","value":"listener"},
+    {"input":"auth.secret","value":"example"},
+    {"tap":"auth.password"},
+    {"expect":"账号需要验证"}
+  ],
+  "auth.qr": [
+    {"tap":"nav.settings"},
+    {"tap":"auth.qr"},
+    {"expect":"auth.code"},
+    {"on":"auth.status","text":"扫码"}
+  ],
+  "auth.refresh": [
+    {"tap":"nav.settings"},
+    {"tap":"auth.refresh"},
+    {"on":"auth.status","text":"样例听众"}
+  ],
+  "auth.sms": [
+    {"tap":"nav.settings"},
+    {"input":"auth.username","value":"123"},
+    {"tap":"auth.sms"},
+    {"expect":"请检查国家区号和手机号"}
+  ],
+  "discover.categories": [
+    {"tap":"discover.categories"},
+    {"expect":"经典"},
+    {"tap":"category.select"},
+    {"expect":"雨声"}
+  ],
+  "discover.channel": [
+    {"tap":"discover.channel"},
+    {"expect":"频道现场"}
+  ],
+  "discover.hot": [
+    {"tap":"discover.hot"},
+    {"expect":"热歌新声"}
+  ],
+  "discover.new": [
+    {"tap":"discover.new"},
+    {"expect":"六月新单曲"}
+  ],
+  "discover.ranking": [
+    {"tap":"discover.ranking"},
+    {"expect":"夜色排行榜"}
+  ],
+  "download.cancel": [
+    {"tap":"discover.channel"},
+    {"expect":"频道现场"},
+    {"tap":"track.more"},
+    {"tap":"download.start"},
+    {"tap":"nav.library"},
+    {"tap":"library.downloads"},
+    {"tap":"download.cancel"},
+    {"on":"download.play","text":"已取消"}
+  ],
+  "download.clear": [
+    {"tap":"nav.library"},
+    {"tap":"library.downloads"},
+    {"expect":"download.play"},
+    {"tap":"download.clear"},
+    {"tap":"confirm"},
+    {"expect":"还没有下载"},
+    {"absent":"download.play"}
+  ],
+  "download.delete": [
+    {"tap":"nav.library"},
+    {"tap":"library.downloads"},
+    {"on":"download.play","text":"待恢复的下载"},
+    {"tap":"download.delete"},
+    {"tap":"confirm"},
+    {"absent":"待恢复的下载"},
+    {"on":"download.play","text":"夜航"}
+  ],
+  "download.directory": [
+    {"tap":"nav.settings"},
+    {"tap":"download.directory"},
+    {"on":"dir.value","text":"OfflineMusic"},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"dir.value","text":"OfflineMusic"},
+    {"tap":"dir.default"},
+    {"on":"dir.value","text":"Downloads"}
+  ],
+  "download.move": [
+    {"tap":"discover.ranking"},
+    {"expect":"夜色排行榜"},
+    {"tap":"track.more"},
+    {"tap":"download.start"},
+    {"tap":"nav.library"},
+    {"tap":"library.downloads"},
+    {"on":"download.play","text":"已下载"},
+    {"tap":"nav.settings"},
+    {"tap":"download.directory"},
+    {"on":"dir.value","text":"OfflineMusic"},
+    {"tap":"download.move"},
+    {"tap":"confirm"},
+    {"expect":"已迁移 1 首"}
+  ],
+  "download.retry": [
+    {"tap":"nav.library"},
+    {"tap":"library.downloads"},
+    {"on":"download.play","text":"待恢复的下载"},
+    {"tap":"download.retry"},
+    {"on":"download.play","text":"已下载"},
+    {"absent":"download.retry"}
+  ],
+  "download.start": [
+    {"tap":"discover.ranking"},
+    {"expect":"夜色排行榜"},
+    {"tap":"track.more"},
+    {"tap":"download.start"},
+    {"tap":"nav.library"},
+    {"tap":"library.downloads"},
+    {"on":"download.play","text":"夜色排行榜"},
+    {"on":"download.play","text":"已下载"}
+  ],
+  "library.favorite": [
+    {"tap":"playback.expanded"},
+    {"tap":"library.favorite"},
+    {"on":"library.favorite","selected":true},
+    {"tap":"panel.close"},
+    {"tap":"nav.library"},
+    {"tap":"library.favorites"},
+    {"on":"playback.play","text":"青鸟"}
+  ],
+  "library.folder": [
+    {"tap":"nav.library"},
+    {"tap":"library.folders"},
+    {"tap":"library.folder"},
+    {"expect":"收藏夹里的歌"}
+  ],
+  "library.folder.add": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"track.more"},
+    {"tap":"folder.pick"},
+    {"tap":"library.folder.add"},
+    {"expect":"已加入 B 站收藏夹"}
+  ],
+  "library.folder.import": [
+    {"tap":"nav.library"},
+    {"tap":"library.folders"},
+    {"expect":"公开收藏夹"},
+    {"tap":"library.folder"},
+    {"expect":"收藏夹里的歌"},
+    {"tap":"folder.import.pick"},
+    {"tap":"library.folder.import"},
+    {"expect":"已导入收藏夹"},
+    {"tap":"library.playlists"},
+    {"tap":"playlist.open"},
+    {"expect":"第二页的歌"}
+  ],
+  "library.folders": [
+    {"tap":"nav.library"},
+    {"tap":"library.folders"},
+    {"expect":"公开收藏夹"},
+    {"tap":"nav.discover"},
+    {"expect":"夜色排行榜"},
+    {"tap":"nav.library"},
+    {"expect":"playlist.open"},
+    {"absent":"夜色排行榜"}
+  ],
+  "library.history": [
+    {"tap":"nav.library"},
+    {"tap":"library.history"},
+    {"expect":"曾经听过"},
+    {"absent":"文章"}
+  ],
+  "library.playlist.add": [
+    {"tap":"discover.ranking"},
+    {"expect":"夜色排行榜"},
+    {"tap":"track.more"},
+    {"tap":"playlist.pick"},
+    {"tap":"library.playlist.add"},
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"expect":"夜色排行榜"}
+  ],
+  "library.playlist.create": [
+    {"tap":"nav.library"},
+    {"tap":"library.playlist.create"},
+    {"input":"playlist.name","value":"Acoustic"},
+    {"tap":"playlist.save"},
+    {"expect":"Acoustic"}
+  ],
+  "library.playlist.delete": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"library.playlist.delete"},
+    {"tap":"confirm"},
+    {"absent":"playlist.open"},
+    {"absent":"春日现场"}
+  ],
+  "library.playlist.edit": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"library.playlist.edit"},
+    {"input":"playlist.name","value":"Winter"},
+    {"tap":"playlist.save"},
+    {"expect":"Winter"}
+  ],
+  "library.playlist.export": [
+    {"tap":"nav.settings"},
+    {"tap":"library.playlist.export"},
+    {"on":"export.text","text":"春日现场"},
+    {"on":"export.text","text":"playlists"},
+    {"tap":"export.cancel"},
+    {"absent":"export.text"}
+  ],
+  "library.playlist.import": [
+    {"tap":"nav.settings"},
+    {"tap":"library.playlist.import"},
+    {"input":"import.text","value":"[{\"name\":\"Coffee\",\"tracks\":[]}]"},
+    {"tap":"import.apply"},
+    {"expect":"导入完成"},
+    {"tap":"nav.library"},
+    {"expect":"Coffee"}
+  ],
+  "library.playlist.remove": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"playlist.select"},
+    {"tap":"playback.play","index":1},
+    {"tap":"library.playlist.remove"},
+    {"on":"playback.play","text":"夜航","index":1},
+    {"absent":"春风"}
+  ],
+  "library.recent": [
+    {"tap":"nav.library"},
+    {"tap":"library.recents"},
+    {"on":"playback.play","text":"夜航"},
+    {"tap":"library.recent"},
+    {"tap":"confirm"},
+    {"absent":"playback.play"}
+  ],
+  "library.refresh": [
+    {"tap":"nav.library"},
+    {"tap":"library.folders"},
+    {"expect":"公开收藏夹"},
+    {"tap":"library.refresh"},
+    {"expect":"更新后的收藏夹"},
+    {"absent":"公开收藏夹"}
+  ],
+  "library.sidebar.create": [
+    {"tap":"library.sidebar.create"},
+    {"input":"playlist.name","value":"Ocean"},
+    {"tap":"playlist.save"},
+    {"expect":"Ocean"}
+  ],
+  "library.sidebar.open": [
+    {"tap":"library.sidebar.open"},
+    {"on":"playlist.title","text":"春日现场"},
+    {"expect":"青鸟"}
+  ],
+  "lyrics.desktop": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.desktop"},
+    {"on":"desktop.line","text":"春天的第一句"}
+  ],
+  "lyrics.display": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.display"},
+    {"expect":"lyrics.lines"},
+    {"on":"lyrics.seek","text":"春天的第一句"}
+  ],
+  "lyrics.import": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.tools"},
+    {"input":"lyrics.text","value":"[00:00]Home"},
+    {"tap":"lyrics.import"},
+    {"on":"lyrics.seek","text":"Home"}
+  ],
+  "lyrics.offset": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.tools"},
+    {"tap":"lyrics.offset"},
+    {"on":"lyrics.offset.value","text":"500 ms"},
+    {"tap":"lyrics.reset"},
+    {"on":"lyrics.offset.value","text":"0 ms"}
+  ],
+  "lyrics.retry": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.tools"},
+    {"input":"lyrics.text","value":"[00:00]Home"},
+    {"tap":"lyrics.import"},
+    {"on":"lyrics.seek","text":"Home"},
+    {"tap":"lyrics.tools"},
+    {"tap":"lyrics.retry"},
+    {"on":"lyrics.seek","text":"春天的第一句"}
+  ],
+  "lyrics.search": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.tools"},
+    {"input":"lyrics.query","value":"Rain"},
+    {"tap":"lyrics.search"},
+    {"expect":"雨声现场"}
+  ],
+  "lyrics.seek": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.display"},
+    {"tap":"lyrics.seek","index":1},
+    {"on":"player.position","text":"0:08"}
+  ],
+  "lyrics.select": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.tools"},
+    {"input":"lyrics.query","value":"Rain"},
+    {"tap":"lyrics.search"},
+    {"expect":"雨声现场"},
+    {"tap":"lyrics.select"},
+    {"on":"lyrics.seek","text":"庭院的雨"}
+  ],
+  "lyrics.subtitle": [
+    {"tap":"playback.expanded"},
+    {"tap":"lyrics.tools"},
+    {"tap":"lyrics.subtitle"},
+    {"expect":"English"},
+    {"expect":"中文"}
+  ],
+  "panel.close": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"on":"playlist.title","text":"春日现场"},
+    {"tap":"queue.open"},
+    {"expect":"播放队列 · 3"},
+    {"tap":"panel.close"},
+    {"on":"playlist.title","text":"春日现场"},
+    {"absent":"playback.queue.select"}
+  ],
+  "playback.album": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Album"},
+    {"tap":"search.video"},
+    {"expect":"选集现场"},
+    {"tap":"playback.play"},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"P1 · 开场"},
+    {"expect":"青鸟"},
+    {"expect":"player.playing"},
+    {"tap":"queue.open"},
+    {"expect":"P2 · 尾声"}
+  ],
+  "playback.all": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"playback.all"},
+    {"tap":"playback.expanded"},
+    {"expect":"player.playing"},
+    {"tap":"queue.open"},
+    {"expect":"播放队列 · 3"}
+  ],
+  "playback.artist": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.artist"},
+    {"expect":"样例音乐人"},
+    {"expect":"search.space"}
+  ],
+  "playback.background": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.resume"},
+    {"expect":"player.playing"},
+    {"platform":"playback.background"},
+    {"expect":"player.playing"}
+  ],
+  "playback.comments": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.comments"},
+    {"expect":"这首歌很适合春天"},
+    {"tap":"search.more"},
+    {"expect":"评论翻页成功"},
+    {"expect":"这首歌很适合春天"},
+    {"absent":"search.more"}
+  ],
+  "playback.comments.return": [
+    {"tap":"discover.hot"},
+    {"expect":"热歌新声"},
+    {"tap":"playback.expanded"},
+    {"tap":"playback.comments"},
+    {"expect":"这首歌很适合春天"},
+    {"tap":"panel.close"},
+    {"expect":"热歌新声"},
+    {"absent":"这首歌很适合春天"},
+    {"tap":"discover.refresh"},
+    {"expect":"再会热歌新声"}
+  ],
+  "playback.expanded": [
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"青鸟"},
+    {"expect":"playback.seek"},
+    {"tap":"panel.close"},
+    {"expect":"playback.restore"}
+  ],
+  "playback.folder": [
+    {"tap":"nav.library"},
+    {"tap":"library.folders"},
+    {"expect":"公开收藏夹"},
+    {"tap":"library.folder"},
+    {"expect":"收藏夹里的歌"},
+    {"tap":"playback.folder"},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"收藏夹里的歌"},
+    {"expect":"player.playing"},
+    {"tap":"queue.open"},
+    {"expect":"播放队列 · 2"},
+    {"on":"playback.queue.select","text":"第二页的歌","index":1}
+  ],
+  "playback.fullscreen": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.fullscreen"},
+    {"window":"fullscreen"},
+    {"tap":"playback.fullscreen"},
+    {"window":"normal"}
+  ],
+  "playback.maximize": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.fullscreen"},
+    {"window":"fullscreen"},
+    {"tap":"playback.maximize"},
+    {"window":"maximized"},
+    {"tap":"playback.maximize"},
+    {"window":"normal"}
+  ],
+  "playback.metadata": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Tags"},
+    {"tap":"search.video"},
+    {"expect":"歌名待补全"},
+    {"tap":"playback.play"},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"海岸"},
+    {"expect":"低语乐队"},
+    {"expect":"落日"},
+    {"expect":"player.playing"}
+  ],
+  "playback.mini.artist": [
+    {"tap":"playback.mini.artist"},
+    {"expect":"样例音乐人"},
+    {"tap":"search.space"},
+    {"expect":"空间小曲"}
+  ],
+  "playback.minimize": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.fullscreen"},
+    {"window":"fullscreen"},
+    {"tap":"playback.minimize"},
+    {"window":"minimized"}
+  ],
+  "playback.mute": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.mute"},
+    {"on":"playback.mute","selected":true},
+    {"tap":"playback.mute"},
+    {"on":"playback.mute","selected":false}
+  ],
+  "playback.next": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.next"},
+    {"on":"player.title","text":"春风"},
+    {"expect":"player.playing"}
+  ],
+  "playback.parts": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"track.more"},
+    {"tap":"playback.parts"},
+    {"expect":"P1 · 开场"},
+    {"expect":"P2 · 尾声"}
+  ],
+  "playback.pause": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.resume"},
+    {"expect":"player.playing"},
+    {"tap":"playback.pause"},
+    {"expect":"playback.resume"},
+    {"absent":"player.playing"}
+  ],
+  "playback.play": [
+    {"tap":"nav.library"},
+    {"tap":"playlist.open"},
+    {"tap":"playback.play","index":1},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"春风"},
+    {"expect":"player.playing"}
+  ],
+  "playback.previous": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.previous"},
+    {"on":"player.title","text":"夜航"},
+    {"expect":"player.playing"}
+  ],
+  "playback.queue.add": [
+    {"tap":"discover.ranking"},
+    {"expect":"夜色排行榜"},
+    {"tap":"track.more"},
+    {"tap":"playback.queue.add"},
+    {"tap":"queue.open"},
+    {"expect":"播放队列 · 4"},
+    {"on":"playback.queue.select","text":"夜色排行榜","index":3}
+  ],
+  "playback.queue.clear": [
+    {"tap":"queue.open"},
+    {"tap":"playback.queue.clear"},
+    {"tap":"confirm"},
+    {"expect":"播放队列 · 0"},
+    {"absent":"playback.queue.select"}
+  ],
+  "playback.queue.move": [
+    {"tap":"queue.open"},
+    {"on":"playback.queue.select","text":"青鸟"},
+    {"tap":"playback.queue.move"},
+    {"on":"playback.queue.select","text":"春风"},
+    {"on":"playback.queue.select","text":"青鸟","index":1}
+  ],
+  "playback.queue.next": [
+    {"tap":"discover.ranking"},
+    {"expect":"夜色排行榜"},
+    {"tap":"track.more"},
+    {"tap":"playback.queue.next"},
+    {"tap":"queue.open"},
+    {"expect":"播放队列 · 4"},
+    {"on":"playback.queue.select","text":"夜色排行榜","index":1}
+  ],
+  "playback.queue.remove": [
+    {"tap":"queue.open"},
+    {"tap":"playback.queue.remove","index":1},
+    {"expect":"播放队列 · 2"},
+    {"on":"playback.queue.select","text":"夜航","index":1}
+  ],
+  "playback.queue.select": [
+    {"tap":"queue.open"},
+    {"tap":"playback.queue.select","index":1},
+    {"tap":"panel.close"},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"春风"},
+    {"expect":"player.playing"}
+  ],
+  "playback.rapid_switch": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.resume"},
+    {"tap":"playback.next"},
+    {"tap":"playback.next"},
+    {"on":"player.title","text":"夜航"},
+    {"expect":"player.playing"},
+    {"tap":"lyrics.display"},
+    {"on":"lyrics.seek","text":"月光照亮夜航"},
+    {"absent":"春天的第一句"}
+  ],
+  "playback.repeat": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.repeat"},
+    {"on":"playback.repeat","text":"列表循环"},
+    {"tap":"playback.repeat"},
+    {"on":"playback.repeat","text":"单曲循环"},
+    {"tap":"playback.repeat"},
+    {"on":"playback.repeat","text":"顺序播放"}
+  ],
+  "playback.restore": [
+    {"tap":"playback.expanded"},
+    {"on":"player.position","text":"0:03"},
+    {"adjust":"playback.seek","fraction":0.5},
+    {"on":"player.position","number":90,"tolerance":4},
+    {"platform":"playback.restore"},
+    {"expect":"playback.restore"},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"青鸟"},
+    {"on":"player.position","number":90,"tolerance":4}
+  ],
+  "playback.resume": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.resume"},
+    {"expect":"player.playing"},
+    {"expect":"playback.pause"}
+  ],
+  "playback.seek": [
+    {"tap":"playback.expanded"},
+    {"adjust":"playback.seek","fraction":0.5},
+    {"on":"player.position","number":90,"tolerance":4}
+  ],
+  "playback.shuffle": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.shuffle"},
+    {"on":"playback.shuffle","selected":true},
+    {"tap":"playback.shuffle"},
+    {"on":"playback.shuffle","selected":false}
+  ],
+  "playback.system": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.resume"},
+    {"expect":"player.playing"},
+    {"platform":"playback.system"},
+    {"expect":"playback.resume"},
+    {"absent":"player.playing"}
+  ],
+  "playback.taskbar": [
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"青鸟"},
+    {"platform":"playback.taskbar"},
+    {"on":"player.title","text":"春风"},
+    {"expect":"player.playing"}
+  ],
+  "playback.tray": [
+    {"tap":"playback.expanded"},
+    {"tap":"playback.tray"},
+    {"window":"hidden"}
+  ],
+  "playback.volume": [
+    {"tap":"playback.expanded"},
+    {"adjust":"playback.volume","fraction":0.5},
+    {"on":"volume.value","number":50,"tolerance":3}
+  ],
+  "podcasts.following": [
+    {"tap":"podcasts.following"},
+    {"expect":"动态首发"}
+  ],
+  "queue.remove.selected": [
+    {"tap":"queue.open"},
+    {"tap":"queue.edit"},
+    {"tap":"playback.queue.select","index":2},
+    {"tap":"playback.queue.select","index":1},
+    {"tap":"queue.remove.selected"},
+    {"expect":"播放队列 · 1"},
+    {"on":"playback.queue.select","text":"青鸟"},
+    {"tap":"panel.close"},
+    {"tap":"playback.expanded"},
+    {"on":"player.title","text":"青鸟"},
+    {"on":"player.position","text":"0:03"},
+    {"expect":"playback.resume"},
+    {"absent":"player.playing"}
+  ],
+  "search.history": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Rain"},
+    {"tap":"search.video"},
+    {"expect":"search.item"},
+    {"tap":"search.history"},
+    {"absent":"search.item"}
+  ],
+  "search.more": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Rain"},
+    {"tap":"search.video"},
+    {"expect":"雨声"},
+    {"tap":"search.more"},
+    {"expect":"江边"},
+    {"absent":"search.more"}
+  ],
+  "search.space": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Rain"},
+    {"tap":"search.user"},
+    {"tap":"search.space"},
+    {"expect":"空间小曲"}
+  ],
+  "search.user": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Rain"},
+    {"tap":"search.user"},
+    {"expect":"样例音乐人"}
+  ],
+  "search.video": [
+    {"tap":"nav.search"},
+    {"input":"search.query","value":"Rain"},
+    {"tap":"search.video"},
+    {"expect":"雨声"},
+    {"absent":"副本"}
+  ],
+  "settings.autoplay": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.autoplay"},
+    {"on":"settings.autoplay","selected":true},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.autoplay","selected":true}
+  ],
+  "settings.autosync": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.autosync"},
+    {"on":"settings.autosync","selected":true},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.autosync","selected":true}
+  ],
+  "settings.download": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.download"},
+    {"on":"settings.download","selected":true},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.download","selected":true}
+  ],
+  "settings.lyrics": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.lyrics"},
+    {"on":"settings.lyrics","selected":false},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.lyrics","selected":false}
+  ],
+  "settings.quality": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.quality"},
+    {"on":"settings.quality","selected":true},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.quality","selected":true}
+  ],
+  "settings.sidebar": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.sidebar"},
+    {"on":"settings.sidebar","selected":true},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.sidebar","selected":true}
+  ],
+  "settings.theme": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.theme"},
+    {"on":"settings.theme","selected":true},
+    {"tap":"nav.library"},
+    {"tap":"nav.settings"},
+    {"on":"settings.theme","selected":true}
+  ],
+  "settings.update": [
+    {"tap":"nav.settings"},
+    {"tap":"settings.update"},
+    {"on":"version.latest","text":"2.9.0"}
+  ],
+  "sync.configure": [
+    {"tap":"nav.settings"},
+    {"input":"dav.url","value":"https://sync.bilimusic.invalid/backup"},
+    {"input":"dav.username","value":"listener"},
+    {"input":"dav.password","value":"example"},
+    {"tap":"sync.configure"},
+    {"expect":"sync.test"},
+    {"tap":"sync.test"},
+    {"on":"sync.message","text":"连接成功"},
+    {"tap":"sync.clear"},
+    {"absent":"sync.webdav"}
+  ],
+  "sync.download": [
+    {"tap":"nav.settings"},
+    {"input":"dav.url","value":"https://sync.bilimusic.invalid/backup"},
+    {"input":"dav.username","value":"listener"},
+    {"input":"dav.password","value":"example"},
+    {"tap":"sync.configure"},
+    {"expect":"sync.test"},
+    {"tap":"sync.download"},
+    {"tap":"confirm"},
+    {"on":"sync.message","text":"同步完成"},
+    {"tap":"nav.library"},
+    {"expect":"收藏 💿"},
+    {"absent":"春日现场"}
+  ],
+  "sync.test": [
+    {"tap":"nav.settings"},
+    {"input":"dav.url","value":"https://sync.bilimusic.invalid/backup"},
+    {"input":"dav.username","value":"listener"},
+    {"input":"dav.password","value":"example"},
+    {"tap":"sync.configure"},
+    {"expect":"sync.test"},
+    {"tap":"sync.test"},
+    {"on":"sync.message","text":"连接成功"}
+  ],
+  "sync.upload": [
+    {"tap":"nav.settings"},
+    {"input":"dav.url","value":"https://sync.bilimusic.invalid/backup"},
+    {"input":"dav.username","value":"listener"},
+    {"input":"dav.password","value":"example"},
+    {"tap":"sync.configure"},
+    {"expect":"sync.test"},
+    {"tap":"sync.upload"},
+    {"tap":"confirm"},
+    {"on":"sync.message","text":"同步完成"},
+    {"tap":"nav.library"},
+    {"expect":"春日现场"}
+  ],
+  "sync.webdav": [
+    {"tap":"nav.settings"},
+    {"input":"dav.url","value":"https://sync.bilimusic.invalid/backup"},
+    {"input":"dav.username","value":"listener"},
+    {"input":"dav.password","value":"example"},
+    {"tap":"sync.configure"},
+    {"expect":"sync.test"},
+    {"tap":"sync.webdav"},
+    {"on":"sync.message","text":"同步完成"},
+    {"tap":"nav.library"},
+    {"tap":"library.favorites"},
+    {"on":"playback.play","text":"红豆"}
+  ]
+}

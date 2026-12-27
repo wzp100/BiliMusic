@@ -1,0 +1,28 @@
+{
+  "id": "playback.rapid_switch",
+  "playlist": "mix",
+  "steps": [
+    {
+      "play": "track_a"
+    },
+    {
+      "play": "track_b"
+    },
+    {
+      "play": "track_c"
+    },
+    {
+      "feedback": "track_a",
+      "signal": "Ended"
+    },
+    {
+      "lyrics": "track_c",
+      "text": "[00:00.00]海上\n[00:03.55]夜航"
+    }
+  ],
+  "expect": {
+    "current": "track_c",
+    "lyrics": "track_c",
+    "lines": 2
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "app": "biliMusic",
+  "type": "playlists",
+  "version": 1,
+  "exportedAt": "2026-01-02T03:04:05Z",
+  "playlists": [
+    {
+      "id": "mix",
+      "name": "春日现场",
+      "description": "三首歌",
+      "coverUrl": "",
+      "tracks": [
+        {
+          "id": "track_a",
+          "bvid": "BV1Test00000",
+          "aid": 1000,
+          "cid": "1200",
+          "title": "青鸟",
+          "artist": "测试乐队",
+          "coverUrl": "",
+          "duration": 180,
+          "playCount": 200,
+          "isLiked": false
+        },
+        {
+          "id": "track_b",
+          "bvid": "BV1Test00001",
+          "aid": 1001,
+          "cid": "1201",
+          "title": "春风",
+          "artist": "测试乐队",
+          "coverUrl": "",
+          "duration": 181,
+          "playCount": 200,
+          "isLiked": false
+        },
+        {
+          "id": "track_c",
+          "bvid": "BV1Test00002",
+          "aid": 1002,
+          "cid": "1202",
+          "title": "夜航",
+          "artist": "测试乐队",
+          "coverUrl": "",
+          "duration": 182,
+          "playCount": 200,
+          "isLiked": false
+        }
+      ],
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-02T03:04:05.000Z"
+    }
+  ]
+}

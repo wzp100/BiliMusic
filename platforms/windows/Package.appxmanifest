@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="com.hanversion.bilimusic" Publisher="CN=BiliMusic" Version="2.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>BiliMusic</DisplayName>
+    <PublisherDisplayName>BiliMusic</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources><Resource Language="zh-CN"/></Resources>
+  <Applications>
+    <Application Id="App" Executable="BiliMusic.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="BiliMusic" Description="BiliMusic 音乐播放器"
+         BackgroundColor="transparent" Square150x150Logo="Assets\Large.png" Square44x44Logo="Assets\Small.png"/>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient"/>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

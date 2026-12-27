@@ -1,0 +1,44 @@
+{
+  "app": "biliMusic",
+  "type": "sync",
+  "version": 1,
+  "deviceId": "legacy-electron",
+  "syncedAt": "2026-01-04T00:00:00Z",
+  "playlists": [
+    {
+      "id": "first",
+      "name": "收藏 💿",
+      "tracks": [
+        {
+          "id": "BVexample",
+          "title": "江南",
+          "artist": "演唱者",
+          "bvid": "BVexample",
+          "aid": 123,
+          "cid": "000123",
+          "audioUrl": "https://expired.invalid/ignore",
+          "duration": 203.75
+        }
+      ],
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "favorites": [
+    {
+      "id": "liked",
+      "title": "红豆",
+      "aid": "1234567890001234567890",
+      "cid": 456,
+      "isLiked": true,
+      "likedAt": "2026-01-03T00:00:00Z"
+    }
+  ],
+  "favoriteTombstones": [
+    {
+      "id": "gone",
+      "deletedAt": "2026-01-03T00:00:00Z"
+    }
+  ],
+  "playlistTombstones": []
+}

@@ -1,0 +1,67 @@
+{
+  "bilimusic_recent": [
+    {
+      "id": "a",
+      "title": "A"
+    }
+  ],
+  "bilimusic_settings": {
+    "theme": "dark",
+    "playQuality": "无损",
+    "downloadDir": "/not/portable",
+    "sidebarState": "auto"
+  },
+  "bilimusic_playlists": [
+    {
+      "id": "pl",
+      "name": "多 P",
+      "tracks": [
+        {
+          "id": "a",
+          "title": "第一集",
+          "aid": 1,
+          "cid": "1"
+        },
+        {
+          "id": "b",
+          "title": "第二集",
+          "aid": "1",
+          "cid": 2
+        }
+      ],
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-02T00:00:00Z"
+    }
+  ],
+  "bilimusic_downloads_v1": [
+    {
+      "track": {
+        "id": "a",
+        "title": "A"
+      },
+      "fileName": "audio.m4a",
+      "fileSize": 64,
+      "downloadedAt": "2026-01-02T00:00:00Z",
+      "audioMimeType": "audio/mp4"
+    }
+  ],
+  "bilimusic_player_state": {
+    "currentTrack": {
+      "id": "b",
+      "title": "第二集"
+    },
+    "queue": [
+      {
+        "id": "a"
+      },
+      {
+        "id": "b"
+      }
+    ],
+    "progress": 50.25,
+    "duration": 125,
+    "repeatMode": "one",
+    "isShuffled": true,
+    "currentIndex": 1
+  }
+}

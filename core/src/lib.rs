@@ -1,0 +1,25 @@
+//! Shared policy, persistence and protocol. UI and OS objects never enter the core.
+pub mod error;
+pub mod model;
+pub mod platform;
+pub mod protocol;
+pub mod settings;
+pub use error::{Error, Result};
+pub use model::*;
+pub use protocol::*;
+uniffi::setup_scaffolding!();
+pub mod api;
+pub mod app;
+pub mod auth;
+pub mod discover;
+pub mod download;
+pub mod library;
+pub mod lyrics;
+pub mod network;
+pub mod playback;
+pub mod podcasts;
+pub mod search;
+pub mod storage;
+pub mod sync;
+pub use app::MusicCore;
+pub mod ffi;

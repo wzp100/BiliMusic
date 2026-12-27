@@ -1,0 +1,4 @@
+[bindings.kotlin]
+android = false
+package_name = "music.bili.core"
+cdylib_name = "bilimusic_core"

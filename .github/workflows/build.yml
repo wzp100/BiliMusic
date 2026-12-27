@@ -1,97 +1,336 @@
-name: Build Multi-Platform
+name: Native verification
 
-# 三平台 × 多架构打包 + 自动更新元数据发布。
-# 每个 OS 一个 job，单次 electron-builder 调用构建该 OS 全部架构 —— 这样每个 OS 只产出
-# 一个含多架构 files 数组的 latest*.yml（electron-updater 按运行架构自选），避免多 job 覆盖。
-# Linux job 额外产出平台无关的 OTA 渲染包（renderer-<v>.asar + ota.json）供渲染热补丁下发。
-# 触发：推送 v* tag，或手动运行（workflow_dispatch，仅构建产物、不发布）。
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [master, main, 'release/native-*-preview.*']
+  pull_request:
+  merge_group:
   workflow_dispatch:
+    inputs:
+      device:
+        description: Test on the dedicated Android hardware runner
+        required: false
+        default: false
+        type: boolean
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
 jobs:
-  build:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Protect the v1 baseline across pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline=tests/contracts/protocol-v1.json
+          if git cat-file -e "$BASE:$baseline" 2>/dev/null; then
+            git diff --exit-code "$BASE" HEAD -- "$baseline"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.2'
+      - run: cargo xtask doctor
+      - run: cargo xtask check
+      - run: cargo xtask test bindings
+      - run: cargo xtask test performance
+      - run: git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-core
+          path: build/reports/*.json
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+      - name: Select SDK and enable virtualization
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - run: cargo xtask build android
+      - name: Compose host, visual regression, Media3 and Android device scenarios
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: cargo xtask test android
+      - run: cargo xtask package android
+        if: '!cancelled()'
+      - run: git diff --exit-code
+        if: '!cancelled()'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-android
+          path: |
+            build/reports/android-host.json
+            build/reports/android.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-android
+          path: |
+            build/screenshots/
+            platforms/android/app/build/reports/
+            platforms/android/app/build/outputs/androidTest-results/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-android
+          path: build/packages/
+          if-no-files-found: error
+
+  # Build a side-by-side preview only after both Android and core checks pass.
+  # The signing job never checks out source or executes code from the archive.
+  sign-android-preview:
+    if: github.event_name == 'push' && github.repository == 'wzp100/BiliMusic' && startsWith(github.ref, 'refs/heads/release/native-')
+    needs: [core, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: product-android
+          path: packages
+      - name: Check exact commit, package identity, version, and Android results
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#release/native-}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          apk=packages/android/app-release-unsigned.apk
+          jq -e --arg rev "$GITHUB_SHA" --arg hash "$(sha256sum "$apk" | cut -d ' ' -f 1)" '
+            .revision == $rev and .platform == "android" and .testAtBuild == "passed"
+            and .signed == false and .sha256["app-release-unsigned.apk"] == $hash
+          ' packages/android/manifest.json
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > identity.txt
+          grep -F "package: name='com.hanversion.bilimusic.preview'" identity.txt
+          grep -F "versionName='$version'" identity.txt
+          if grep -q "^application-debuggable" identity.txt; then exit 1; fi
+          echo "NAME=BiliMusic-Android-$version.apk" >> "$GITHUB_ENV"
+      - name: Sign with the Android distribution certificate
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_BASE64" && test -n "$KEY_ALIAS" && test -n "$KEYSTORE_PASSWORD" || exit 1
+          export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          key=$(mktemp "$RUNNER_TEMP/android-sign.XXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          unset KEYSTORE_BASE64
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false \
+            --out "$NAME" packages/android/app-release-unsigned.apk
+      - name: Verify the signature against the published v1.1.0 certificate
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$NAME" > signature.txt
+          grep -Fx 'Number of signers: 1' signature.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 1b88e8370794746f54e18326483cb28e62d12e8ceadbd3215e0f9cc18bc51068' signature.txt
+          "$tools/zipalign" -c -P 16 4 "$NAME"
+          sha256sum "$NAME" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-signed-preview
+          path: |
+            BiliMusic-Android-*.apk
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_WINDOWS_RUNNER) || 'windows-2025' }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: cargo xtask build windows
+      - run: cargo xtask test windows
+      - run: cargo xtask package windows
+        if: '!cancelled()'
+      - run: git diff --exit-code
+        if: '!cancelled()'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-windows
+          path: build/reports/windows.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-windows
+          path: |
+            build/results/
+            build/screenshots/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-windows
+          path: build/packages/
+          if-no-files-found: error
+
+  apple:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            args: --win --x64 --ia32 --arm64
-          - os: macos-latest
-            args: --mac --x64 --arm64
-          - os: ubuntu-latest
-            args: --linux --x64 --arm64
-
+        platform: [ios, ipados, macos]
+    runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_APPLE_RUNNER) || 'macos-15' }}
+    timeout-minutes: 150
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build renderer & main process
-        run: npm run build
-
-      - name: Package (生成各架构安装包 + latest*.yml + blockmap)
-        # --publish never 不上传，但仍生成 latest*.yml 与 blockmap，由 release job 统一发布
-        run: npx electron-builder ${{ matrix.args }} --publish never
-        env:
-          # CI 无签名证书：跳过 macOS 自动签名，产出未签名包
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-
-      - name: Build OTA renderer bundle (Linux only, 平台无关只产一次)
-        if: matrix.os == 'ubuntu-latest'
-        run: node scripts/build-ota.mjs
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+          persist-credentials: false
+      - name: Install XcodeGen and the XCFramework targets
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
+          xcodebuild -version
+      - run: cargo xtask build ${{ matrix.platform }}
+        if: matrix.platform != 'ipados'
+      - run: cargo xtask test ${{ matrix.platform }}
+      - run: cargo xtask package ${{ matrix.platform }}
+        if: "!cancelled() && matrix.platform != 'ipados'"
+      - run: git diff --exit-code
+        if: '!cancelled()'
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: dist-${{ matrix.os }}
+          name: evidence-${{ matrix.platform }}
+          path: build/reports/${{ matrix.platform }}.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-${{ matrix.platform }}
+          path: build/results/
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.platform != 'ipados'
+        with:
+          name: product-${{ matrix.platform }}
+          path: build/packages/
+          if-no-files-found: error
+
+  physical:
+    if: github.event_name == 'workflow_dispatch' && inputs.device && github.ref_name == github.event.repository.default_branch
+    runs-on: [self-hosted, linux, x64, bilimusic-android-device]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo xtask doctor
+      - run: cargo xtask test android
+      - run: cargo xtask test android-device
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physical-android
           path: |
-            release/*.exe
-            release/*.dmg
-            release/*.zip
-            release/*.AppImage
-            release/*.deb
-            release/*.yml
-            release/*.blockmap
-            release/ota/ota.json
-            release/ota/renderer-*.asar
-          if-no-files-found: ignore
-          retention-days: 14
+            build/reports/android*.json
+            platforms/android/app/build/outputs/androidTest-results/
+          if-no-files-found: error
 
-  release:
-    name: Publish GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+  parity:
+    name: Required platform parity
+    needs: [core, android, windows, apple]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - name: Download packaged artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          path: release-assets
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: evidence-*
+          path: build/reports/
           merge-multiple: true
-
-      - name: Publish release assets
-        # latest*.yml + 安装包 + blockmap + ota.json + renderer-<v>.asar 一并发布；
-        # 发布为正式 release（非 draft），electron-updater 与 OTA manifest 方能从 latest 拉取
-        uses: softprops/action-gh-release@v2
+      - name: Require current passing evidence for every platform
+        if: always()
+        run: cargo xtask parity
+      - name: Show all missing and failed cells in the job summary
+        if: always()
+        run: cat build/reports/parity.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Reject failed or cancelled builds
+        if: always()
+        env:
+          ALL_GREEN: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: test "$ALL_GREEN" = true
+      - uses: actions/download-artifact@v4
         with:
-          name: BiliMusic ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
-          files: release-assets/**
+          pattern: product-*
+          path: build/packages/
+          merge-multiple: true
+      - run: cargo xtask verify packages
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification
+          path: |
+            build/reports/
+            build/packages/*/manifest.json
+            Cargo.lock
+            rust-toolchain.toml
+            global.json
+            platforms/android/app/gradle.lockfile
+            platforms/windows/*/packages.lock.json
+            tests/bindings/kotlin/gradle.lockfile

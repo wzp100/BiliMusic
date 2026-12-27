@@ -1,0 +1,6 @@
+{
+  "bilimusic_favorites": "[{\"id\":\"a\",\"title\":\"A\",\"bvid\":\"BV1\",\"aid\":101,\"cid\":102,\"likedAt\":\"2026-03-25T01:02:03.123Z\"}]",
+  "bilimusic_playlists_deleted": "[{\"id\":\"removed\",\"deletedAt\":\"2026-03-27T00:00:00Z\"}]",
+  "bilimusic_settings": "{\"theme\":\"light\",\"playQuality\":\"高品质\",\"downloadQuality\":\"标准\",\"autoPlay\":false}",
+  "bilimusic_player_state": "{\"currentTrack\":{\"id\":\"a\",\"title\":\"A\"},\"queue\":[],\"progress\":33.25,\"duration\":99,\"volume\":65,\"isMuted\":true,\"wasPlaying\":true,\"currentIndex\":-1}"
+}

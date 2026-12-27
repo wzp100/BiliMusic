@@ -1,0 +1,342 @@
+{
+  "nav": {
+    "isLogin": true,
+    "mid": 91,
+    "uname": "样例听众",
+    "wbi_img": {
+      "img_url": "https://i0.hdslb.com/bfs/wbi/0123456789abcdeffedcba9876543210.png",
+      "sub_url": "https://i0.hdslb.com/bfs/wbi/10101010101010101010101010101010.png"
+    }
+  },
+  "ranking": {
+    "list": [
+      {
+        "bvid": "BV1Rank00001",
+        "aid": 19,
+        "cid": 701,
+        "title": "夜色排行榜",
+        "owner": {
+          "name": "测试乐队"
+        },
+        "duration": 36,
+        "stat": {
+          "view": 999
+        }
+      }
+    ]
+  },
+  "channel": {
+    "archives": [
+      {
+        "bvid": "BV1Chan00001",
+        "aid": 23,
+        "cid": 711,
+        "title": "频道现场",
+        "owner": {
+          "name": "现场乐队"
+        },
+        "duration": 36
+      }
+    ]
+  },
+  "hot": {
+    "list": [
+      {
+        "music_title": "热歌新声",
+        "name": "山茶",
+        "related_archive": {
+          "bvid": "BV1Hot000001",
+          "duration": 154
+        },
+        "total_vv": "2.5万"
+      }
+    ]
+  },
+  "newSongs": {
+    "list": [
+      {
+        "bvid": "BV1New000001",
+        "title": "六月新单曲",
+        "author_name": "月亮"
+      }
+    ]
+  },
+  "following": {
+    "items": [
+      {
+        "modules": {
+          "module_author": {
+            "name": "小城"
+          },
+          "module_dynamic": {
+            "major": {
+              "archive": {
+                "bvid": "BV1Feed00001",
+                "title": "动态首发",
+                "duration_text": "03:42"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "has_more": false
+  },
+  "videos": {
+    "result": [
+      {
+        "bvid": "BV1Song00001",
+        "aid": 11,
+        "cid": 201,
+        "title": "<em class=\"keyword\">雨</em>声",
+        "author": "松林",
+        "duration": "3:02",
+        "play": "1.4万"
+      },
+      {
+        "bvid": "BV1Song00001",
+        "title": "副本"
+      }
+    ],
+    "numPages": 2
+  },
+  "more": {
+    "result": [
+      {
+        "bvid": "BV1Song00001",
+        "title": "雨声"
+      },
+      {
+        "bvid": "BV1Song00002",
+        "title": "江边",
+        "author": "松林",
+        "duration": "5:00"
+      }
+    ],
+    "numPages": 2
+  },
+  "users": {
+    "result": [
+      {
+        "mid": 91,
+        "uname": "<em>样例</em>音乐人",
+        "fans": 333,
+        "videos": 9
+      }
+    ],
+    "numPages": 1
+  },
+  "space": {
+    "page": {
+      "count": 1
+    },
+    "list": {
+      "vlist": [
+        {
+          "bvid": "BV1Space0001",
+          "aid": 13,
+          "cid": 300,
+          "title": "空间小曲",
+          "author": "小城",
+          "length": "3:12"
+        }
+      ]
+    }
+  },
+  "parts": {
+    "bvid": "BV1Test00000",
+    "aid": 1000,
+    "cid": 1200,
+    "title": "青鸟",
+    "owner": {
+      "name": "测试乐队"
+    },
+    "pages": [
+      {
+        "cid": 1200,
+        "part": "开场",
+        "duration": 180
+      },
+      {
+        "cid": 1500,
+        "part": "尾声",
+        "duration": 79
+      }
+    ]
+  },
+  "comments": {
+    "page": {
+      "count": 1
+    },
+    "replies": [
+      {
+        "rpid_str": "1241",
+        "member": {
+          "uname": "山上的听众"
+        },
+        "content": {
+          "message": "这首歌很适合春天"
+        }
+      }
+    ]
+  },
+  "history": {
+    "cursor": {
+      "max": 0
+    },
+    "list": [
+      {
+        "title": "曾经听过",
+        "author_name": "小城",
+        "history": {
+          "business": "archive",
+          "oid": 54,
+          "cid": 68,
+          "bvid": "BV1Hist00001"
+        }
+      },
+      {
+        "title": "文章",
+        "history": {
+          "business": "article"
+        }
+      }
+    ]
+  },
+  "folders": {
+    "count": 1,
+    "list": [
+      {
+        "id": 71,
+        "title": "公开收藏夹",
+        "media_count": 2
+      }
+    ]
+  },
+  "folderTracks": {
+    "medias": [
+      {
+        "bvid": "BV1Fav000001",
+        "id": 918,
+        "title": "收藏夹里的歌",
+        "upper": {
+          "name": "民谣社"
+        },
+        "cid": 921
+      }
+    ],
+    "has_more": true
+  },
+  "player": {
+    "subtitle": {
+      "subtitles": [
+        {
+          "lan": "en",
+          "lan_doc": "English",
+          "subtitle_url": "//fixture.hdslb.com/en.json"
+        },
+        {
+          "lan": "zh-Hans",
+          "lan_doc": "中文",
+          "subtitle_url": "//fixture.hdslb.com/zh.json"
+        }
+      ]
+    }
+  },
+  "zh": {
+    "body": [
+      {
+        "from": 0,
+        "content": "春天的第一句"
+      },
+      {
+        "from": 8.5,
+        "content": "山风替你回答"
+      },
+      {
+        "from": 22,
+        "content": "穿过长街"
+      }
+    ]
+  },
+  "en": {
+    "body": [
+      {
+        "from": 0,
+        "content": "Spring"
+      },
+      {
+        "from": 8.5,
+        "content": "Wind"
+      }
+    ]
+  },
+  "qqSearch": {
+    "code": 1,
+    "data": [
+      {
+        "id": 41,
+        "name": "雨声现场",
+        "singer": [
+          {
+            "name": "松林"
+          }
+        ],
+        "album": "聆听",
+        "duration": 181000
+      }
+    ]
+  },
+  "qqLyric": {
+    "code": 1,
+    "data": {
+      "conteng": "[00:00.00]庭院的雨\n[00:06.45]雨声渐远"
+    }
+  },
+  "qr": {
+    "url": "https://example.invalid/qr/local",
+    "qrcode_key": "fixture"
+  },
+  "captcha": {
+    "token": "fixture",
+    "geetest": {
+      "gt": "fixture",
+      "challenge": "local"
+    }
+  },
+  "play": {
+    "dash": {
+      "audio": [
+        {
+          "id": 30280,
+          "bandwidth": 192000,
+          "baseUrl": "https://media.bilivideo.com/tone.wav",
+          "mimeType": "audio/wav"
+        }
+      ]
+    }
+  },
+  "folderMore": {
+    "medias": [
+      {
+        "bvid": "BV1Fav000001",
+        "id": 918,
+        "title": "收藏夹里的歌",
+        "upper": {
+          "name": "民谣社"
+        },
+        "cid": 921
+      },
+      {
+        "bvid": "BV1Fav000002",
+        "id": 919,
+        "cid": 922,
+        "title": "第二页的歌",
+        "upper": {
+          "name": "民谣社"
+        }
+      }
+    ],
+    "has_more": false
+  }
+}
