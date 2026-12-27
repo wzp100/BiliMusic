@@ -222,6 +222,21 @@ function hasLyricContent(result: LyricResult): boolean {
   return result.instrumental || result.lines.length > 0
 }
 
+const SUBTITLE_PLACEHOLDER = /^(?:音乐|音樂|纯音乐|純音樂|背景音乐|背景音樂|歌曲|演奏|music|bgm|instrumental)+$/i
+
+function isPlaceholderSubtitle(result: LyricResult): boolean {
+  const lines = result.lines
+    .map((line) => norm(line.text))
+    .filter(Boolean)
+  if (lines.length < 3) return false
+
+  const placeholders = lines.filter((line) => SUBTITLE_PLACEHOLDER.test(line))
+  if (placeholders.length < 3) return false
+
+  const meaningfulCount = lines.length - placeholders.length
+  return placeholders.length / lines.length >= 0.35 || meaningfulCount <= 2
+}
+
 function maxAutoDurationDiff(duration: number): number {
   if (duration <= 0) return Number.POSITIVE_INFINITY
   return Math.max(8, Math.min(30, duration * 0.08))
@@ -354,7 +369,14 @@ function writeCache(map: Record<string, CacheEntry>): void {
   }
 }
 
-function lyricCacheKey(track: Track): string {
+/** 手动更换歌词后派发（detail 为 lyricCacheKey），让其他 useLyrics 实例（如桌面歌词）同步刷新 */
+export const LYRICS_CHANGED_EVENT = 'bilimusic:lyrics-changed'
+
+function notifyLyricsChanged(cacheKey: string): void {
+  window.dispatchEvent(new CustomEvent(LYRICS_CHANGED_EVENT, { detail: cacheKey }))
+}
+
+export function lyricCacheKey(track: Track): string {
   return [
     track.id || track.bvid || '',
     track.bvid || '',
@@ -364,6 +386,7 @@ function lyricCacheKey(track: Track): string {
 
 function isCachedLyricCompatible(track: Track, result: LyricResult): boolean {
   if (result.sourceId.startsWith('bili-subtitle-v2:')) {
+    if (isPlaceholderSubtitle(result)) return false
     if (!track.cid) return true
     const bvid = track.bvid || track.id
     return result.sourceId.startsWith(`bili-subtitle-v2:${bvid}:${track.cid}:`)
@@ -415,9 +438,10 @@ export async function getLyricForTrack(track: Track): Promise<LyricResult | null
       sourceId: subtitle.sourceId,
     }
     const cleanedResult = cleanLyricResult(result)
-    if (!hasLyricContent(cleanedResult)) return null
-    cacheOk(cacheKey, cleanedResult)
-    return cleanedResult
+    if (hasLyricContent(cleanedResult) && !isPlaceholderSubtitle(cleanedResult)) {
+      cacheOk(cacheKey, cleanedResult)
+      return cleanedResult
+    }
   }
 
   if (entry?.status === 'miss' && Date.now() - entry.ts < MISS_TTL) return null
@@ -451,8 +475,9 @@ export async function chooseOfficialSubtitle(track: Track, subtitleId: string): 
     sourceId: subtitle.sourceId,
   }
   const cleanedResult = cleanLyricResult(result)
-  if (!hasLyricContent(cleanedResult)) return null
+  if (!hasLyricContent(cleanedResult) || isPlaceholderSubtitle(cleanedResult)) return null
   cacheOk(lyricCacheKey(track), cleanedResult)
+  notifyLyricsChanged(lyricCacheKey(track))
   return cleanedResult
 }
 
@@ -469,5 +494,6 @@ export async function chooseLyricCandidate(track: Track, record: LyricCandidate)
   const cleanedResult = cleanLyricResult(result)
   if (!hasLyricContent(cleanedResult)) return null
   cacheOk(lyricCacheKey(track), cleanedResult)
+  notifyLyricsChanged(lyricCacheKey(track))
   return cleanedResult
 }

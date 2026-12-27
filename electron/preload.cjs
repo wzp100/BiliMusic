@@ -40,6 +40,22 @@ const biliApi = {
   qrPoll: (qrcodeKey) =>
     ipcRenderer.invoke('bili:qrPoll', qrcodeKey),
 
+  // 密码 / 短信登录
+  loginCaptcha: () =>
+    ipcRenderer.invoke('bili:loginCaptcha'),
+
+  passwordLogin: (username, password, captcha) =>
+    ipcRenderer.invoke('bili:passwordLogin', username, password, captcha),
+
+  smsCountries: () =>
+    ipcRenderer.invoke('bili:smsCountries'),
+
+  smsSend: (cid, tel, captcha) =>
+    ipcRenderer.invoke('bili:smsSend', cid, tel, captcha),
+
+  smsLogin: (cid, tel, code, captchaKey) =>
+    ipcRenderer.invoke('bili:smsLogin', cid, tel, code, captchaKey),
+
   getCookies: () =>
     ipcRenderer.invoke('bili:getCookies'),
 
@@ -55,6 +71,18 @@ const lyricsApi = {
   // 获取指定歌曲的 LRC 歌词
   get: (id, format) =>
     ipcRenderer.invoke('lyrics:get', id, format),
+}
+
+// 桌面歌词：鸿蒙上不暴露，渲染层据此隐藏入口
+const desktopLyrics = process.platform === 'openharmony' ? undefined : {
+  setEnabled: (enabled) => ipcRenderer.send('desktop-lyrics:set-enabled', Boolean(enabled)),
+  setLyrics: (payload) => ipcRenderer.send('desktop-lyrics:lyrics', payload),
+  setPlayback: (payload) => ipcRenderer.send('desktop-lyrics:playback', payload),
+  onEnabledChange: (callback) => {
+    const listener = (_event, enabled) => callback(Boolean(enabled))
+    ipcRenderer.on('desktop-lyrics:enabled-change', listener)
+    return () => ipcRenderer.removeListener('desktop-lyrics:enabled-change', listener)
+  },
 }
 
 const persistentStorage = {
@@ -108,4 +136,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   persistentStorage,
   biliApi,
   lyricsApi,
+  desktopLyrics,
 })

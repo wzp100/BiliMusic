@@ -5,7 +5,8 @@
  * 浏览器环境：通过 renderer 端 bilibiliApi.ts 直接调用（需要 B 站 Cookie）
  */
 
-import type { TrackSource } from '@/services/bilibiliApi'
+import type { LoginCaptchaResult, LoginOutcome, TrackSource } from '@/services/bilibiliApi'
+import { solveGeetest } from '@/services/geetest'
 import type { VideoInfo } from '@/services/biliTypes'
 import { normalizeBiliImageUrl } from '@/services/media'
 import type { Track } from '@/types'
@@ -23,6 +24,7 @@ interface VideoPageTrackCacheEntry {
     duration: number
     cid: number
     playCount: number
+    pubdate?: number
   }
   pages: Array<{
     cid: number
@@ -67,6 +69,7 @@ export interface SearchItem {
   play: number
   duration: string
   pic: string
+  pubdate?: number
 }
 
 const normalizePic = normalizeBiliImageUrl
@@ -80,6 +83,7 @@ export async function searchVideo(keyword: string, page = 1, pageSize = 20): Pro
     play: item.play,
     duration: item.duration,
     pic: normalizePic(item.pic),
+    pubdate: item.pubdate || undefined,
   })
 
   // 统一走渲染进程浏览器 fetch：主进程 net.fetch 会被 B站反爬拦截（-352）
@@ -116,6 +120,7 @@ export async function getVideoPageTracks(track: Track): Promise<Track[]> {
       duration: detail.duration,
       cid: detail.cid,
       playCount: detail.stat?.view || 0,
+      pubdate: detail.pubdate || undefined,
     },
     pages: (detail.pages || []).map((page) => ({
       cid: page.cid,
@@ -156,6 +161,7 @@ function buildVideoPageTracks(track: Track, entry: VideoPageTrackCacheEntry): Tr
       aid: entry.detail.aid,
       cid: page.cid,
       playCount: entry.detail.playCount || track.playCount || 0,
+      pubdate: entry.detail.pubdate || track.pubdate,
       isLiked: track.isLiked,
     }
   })
@@ -346,6 +352,7 @@ export async function getRecommendVideos(ps = 20): Promise<VideoInfo[]> {
     ownerMid: v.owner?.mid || v.mid || 0,
     duration: v.duration || 0,
     cid: v.cid || 0,
+    pubdate: v.pubdate || undefined,
     stat: {
       view: v.stat?.view || v.play || 0,
       like: v.stat?.like || 0,
@@ -378,7 +385,8 @@ export async function getPopularVideos(ps = 10, pn = 1): Promise<VideoInfo[]> {
     ownerName: v.owner?.name,
     ownerMid: v.owner?.mid,
     duration: v.duration,
-    cid: v.cid,
+    cid: v.cid || 0,
+    pubdate: v.pubdate || undefined,
     stat: {
       view: v.stat?.view,
       like: v.stat?.like,
@@ -418,6 +426,54 @@ export async function pollQrCode(qrcodeKey: string): Promise<QrPollResult> {
 
   const { pollQrCode: rendererPoll } = await import('@/services/bilibiliApi')
   return rendererPoll(qrcodeKey)
+}
+
+// ===== 密码 / 短信登录 =====
+
+export type { LoginCaptchaResult, LoginOutcome }
+
+// ipcRenderer.invoke 抛错时会带上 "Error invoking remote method 'xxx': Error: " 前缀，去掉只留 B站提示
+function cleanIpcError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error)
+  return new Error(message.replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ''))
+}
+
+async function viaElectron<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call()
+  } catch (error) {
+    throw cleanIpcError(error)
+  }
+}
+
+/** 申请极验参数并弹出人机验证，返回提交登录 / 发短信所需的凭据 */
+export async function verifyHuman(): Promise<LoginCaptchaResult> {
+  const params = isElectron()
+    ? await viaElectron(() => window.electronAPI.biliApi.loginCaptcha())
+    : await (await import('@/services/bilibiliApi')).getLoginCaptcha()
+  if (!params.gt || !params.challenge) throw new Error('获取人机验证失败，请稍后重试')
+  const result = await solveGeetest(params.gt, params.challenge)
+  return { token: params.token, ...result }
+}
+
+export async function loginWithPassword(username: string, password: string, captcha: LoginCaptchaResult): Promise<LoginOutcome> {
+  if (isElectron()) return viaElectron(() => window.electronAPI.biliApi.passwordLogin(username, password, captcha))
+  return (await import('@/services/bilibiliApi')).passwordLogin(username, password, captcha)
+}
+
+export async function getSmsCountries(): Promise<Array<{ code: string; name: string }>> {
+  if (isElectron()) return viaElectron(() => window.electronAPI.biliApi.smsCountries())
+  return (await import('@/services/bilibiliApi')).getSmsCountries()
+}
+
+export async function sendSmsCode(cid: string, tel: string, captcha: LoginCaptchaResult): Promise<{ captchaKey: string }> {
+  if (isElectron()) return viaElectron(() => window.electronAPI.biliApi.smsSend(cid, tel, captcha))
+  return (await import('@/services/bilibiliApi')).sendSmsCode(cid, tel, captcha)
+}
+
+export async function loginWithSms(cid: string, tel: string, code: string, captchaKey: string): Promise<LoginOutcome> {
+  if (isElectron()) return viaElectron(() => window.electronAPI.biliApi.smsLogin(cid, tel, code, captchaKey))
+  return (await import('@/services/bilibiliApi')).smsLogin(cid, tel, code, captchaKey)
 }
 
 export async function getLoginStatus(): Promise<{ isLoggedIn: boolean; sessdata?: string }> {

@@ -1,3 +1,17 @@
+interface LoginCaptcha {
+  token: string
+  challenge: string
+  validate: string
+  seccode: string
+}
+
+interface LoginResult {
+  ok: boolean
+  status: number
+  message: string
+  url: string
+}
+
 interface BiliApi {
   search: (keyword: string, page?: number, pageSize?: number) => Promise<any>
   videoDetail: (bvid: string) => Promise<any>
@@ -34,6 +48,11 @@ interface BiliApi {
     message: string
     url: string
   }>
+  loginCaptcha: () => Promise<{ token: string; gt: string; challenge: string }>
+  passwordLogin: (username: string, password: string, captcha: LoginCaptcha) => Promise<LoginResult>
+  smsCountries: () => Promise<Array<{ code: string; name: string }>>
+  smsSend: (cid: string, tel: string, captcha: LoginCaptcha) => Promise<{ captchaKey: string }>
+  smsLogin: (cid: string, tel: string, code: string, captchaKey: string) => Promise<LoginResult>
   getCookies: () => Promise<{
     isLoggedIn: boolean
     sessdata: string
@@ -116,6 +135,22 @@ export type UpdaterEvent =
   | { type: 'renderer-ready-to-apply'; version: string }
   | { type: 'error'; message: string }
 
+export interface DesktopLyricsPayload {
+  hasTrack: boolean
+  title: string
+  artist: string
+  synced: boolean
+  instrumental: boolean
+  lines: Array<{ time: number; text: string }>
+}
+
+interface DesktopLyricsApi {
+  setEnabled: (enabled: boolean) => void
+  setLyrics: (payload: DesktopLyricsPayload) => void
+  setPlayback: (payload: { time: number; playing: boolean }) => void
+  onEnabledChange: (callback: (enabled: boolean) => void) => () => void
+}
+
 declare global {
   interface Window {
     electronAPI: {
@@ -147,6 +182,7 @@ declare global {
       persistentStorage?: PersistentStorageApi
       biliApi: BiliApi
       lyricsApi: LyricsApi
+      desktopLyrics?: DesktopLyricsApi
     }
   }
 }

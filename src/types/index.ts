@@ -12,6 +12,8 @@ export interface Track {
   aid?: string | number
   cid?: string | number
   playCount: number
+  // 投稿时间（Unix 秒），用于卡片信息栏显示日期
+  pubdate?: number
   isLiked: boolean
   likedAt?: string // 收藏时间，供云同步按 like/unlike 时间合并
 }
@@ -43,6 +45,7 @@ export interface AppSettings {
   downloadDir: string
   autoPlay: boolean
   showLyrics: boolean
+  desktopLyrics: boolean
 }
 
 export type NavItem = {

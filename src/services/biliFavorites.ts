@@ -141,6 +141,7 @@ export async function getBiliFavoriteFolderTracks(
         bvid,
         aid: media.id,
         playCount: media.cnt_info?.play || 0,
+        pubdate: media.pubtime || media.ctime || undefined,
         isLiked: false,
       }
     })

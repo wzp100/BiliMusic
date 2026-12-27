@@ -184,6 +184,7 @@ function PlaylistDetail({ playlistId }: { playlistId: string }) {
   const [playlist, setPlaylist] = useState<Playlist | null>(() => getPlaylist(playlistId))
   const [editing, setEditing] = useState(false)
   const [importingBili, setImportingBili] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const player = usePlayer()
   const navigate = useNavigate()
@@ -199,6 +200,13 @@ function PlaylistDetail({ playlistId }: { playlistId: string }) {
       window.removeEventListener('storage', sync)
     }
   }, [playlistId])
+
+  // 删除需二次确认：3 秒内再次点击才真正删除，避免误触丢失整个歌单
+  useEffect(() => {
+    if (!confirmingDelete) return
+    const timer = setTimeout(() => setConfirmingDelete(false), 3000)
+    return () => clearTimeout(timer)
+  }, [confirmingDelete])
 
   const tracks = playlist?.tracks || []
   const heroImage = playlist?.coverUrl || tracks[0]?.coverUrl
@@ -216,8 +224,18 @@ function PlaylistDetail({ playlistId }: { playlistId: string }) {
   }
 
   const handleDelete = () => {
+    if (!confirmingDelete) {
+      setConfirmingDelete(true)
+      return
+    }
     deletePlaylist(playlist.id)
     navigate('/playlists')
+  }
+
+  const addFromBiliFavorites = (tracksToAdd: Track[]) => {
+    const updated = addTracksToPlaylist(playlist.id, tracksToAdd)
+    if (updated) setPlaylist(updated)
+    setImportingBili(false)
   }
 
   const removeSelected = () => {
@@ -275,9 +293,12 @@ function PlaylistDetail({ playlistId }: { playlistId: string }) {
                 播放全部
               </button>
             )}
-            <button className="am-action am-action--subtle" onClick={handleDelete}>
+            <button
+              className={`am-action ${confirmingDelete ? 'am-action--danger' : 'am-action--subtle'}`}
+              onClick={handleDelete}
+            >
               <Trash2 size={16} />
-              删除歌单
+              {confirmingDelete ? '再次点击确认删除' : '删除歌单'}
             </button>
             <button
               className="am-action am-action--subtle"
@@ -347,6 +368,13 @@ function PlaylistDetail({ playlistId }: { playlistId: string }) {
             ))}
           </TrackList>
         </MusicSection>
+      )}
+      {importingBili && (
+        <BiliFavoriteImportDialog
+          playlist={playlist}
+          onClose={() => setImportingBili(false)}
+          onAdd={addFromBiliFavorites}
+        />
       )}
     </MusicPageShell>
   )

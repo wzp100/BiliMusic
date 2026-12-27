@@ -524,6 +524,8 @@ export interface PopularVideo {
   owner: VideoOwner
   stat: VideoStat
   duration: number
+  cid?: number
+  pubdate?: number
 }
 
 export async function getPopularVideos(ps = 10, pn = 1): Promise<{ list: PopularVideo[] }> {
@@ -580,6 +582,18 @@ export async function getMusicPopularRank(): Promise<{ note?: string; list?: Pop
   return biliFetch('/x/web-interface/ranking/v2', {
     params: { rid: 1003, type: 'all', web_location: '333.934', _: Date.now() },
     referer: MUSIC_POPULAR_RANK_PAGE,
+  })
+}
+
+// 音乐分区推荐流（bilibili.com/c/music 使用的接口），未登录可用，display_id 即页码。
+// 旧的 /x/web-interface/dynamic/region?rid=3 已下线（-404），仅作兜底保留。
+export async function getMusicRegionFeed(page = 1, pageSize = 20): Promise<{ archives?: any[] }> {
+  return biliFetch('/x/web-interface/region/feed/rcmd', {
+    params: {
+      display_id: page,
+      request_cnt: pageSize,
+      from_region: 1003,
+    },
   })
 }
 
@@ -827,6 +841,10 @@ export interface FavoriteMedia {
     play?: number
     danmaku?: number
   }
+  // 投稿时间 / 收藏时间（Unix 秒）
+  pubtime?: number
+  ctime?: number
+  fav_time?: number
 }
 
 export interface FavoriteMediaList {
@@ -1027,4 +1045,102 @@ export async function pollQrCode(qrcodeKey: string): Promise<QrPollResult> {
     message: data.data?.message || data.message,
     url: data.data?.url || '',
   }
+}
+
+// ===== 密码 / 短信登录（安卓 / 浏览器环境；Electron 走主进程） =====
+
+export interface LoginCaptchaParams {
+  token: string
+  gt: string
+  challenge: string
+}
+
+export interface LoginCaptchaResult {
+  token: string
+  challenge: string
+  validate: string
+  seccode: string
+}
+
+export interface LoginOutcome {
+  ok: boolean
+  status: number
+  message: string
+  url: string
+}
+
+async function passportRequest(path: string, form?: Record<string, string>): Promise<any> {
+  const resp = await fetch(`${BILI_PASSPORT}${path}`, {
+    method: form ? 'POST' : 'GET',
+    credentials: 'include',
+    headers: {
+      Referer: 'https://passport.bilibili.com/login',
+      ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' } : {}),
+    },
+    body: form ? new URLSearchParams(form).toString() : undefined,
+  })
+  const data = await parseBiliJson(resp, path)
+  if (data.code !== 0) {
+    // 登录相关提示直接展示 B站原文（已是中文），不拼接调试信息
+    const error = new BiliApiError(data.code, data.message, path)
+    error.message = data.message || `登录失败（${data.code}）`
+    throw error
+  }
+  return data.data ?? {}
+}
+
+function toLoginOutcome(data: any): LoginOutcome {
+  const status = Number(data?.status ?? 0)
+  return { ok: status === 0, status, message: String(data?.message || ''), url: String(data?.url || '') }
+}
+
+function captchaForm(captcha: LoginCaptchaResult): Record<string, string> {
+  return { token: captcha.token, challenge: captcha.challenge, validate: captcha.validate, seccode: captcha.seccode }
+}
+
+export async function getLoginCaptcha(): Promise<LoginCaptchaParams> {
+  const data = await passportRequest('/x/passport-login/captcha?source=main_web')
+  return { token: data.token || '', gt: data.geetest?.gt || '', challenge: data.geetest?.challenge || '' }
+}
+
+export async function passwordLogin(username: string, password: string, captcha: LoginCaptchaResult): Promise<LoginOutcome> {
+  const key = await passportRequest('/x/passport-login/web/key')
+  const { rsaEncryptPkcs1 } = await import('@/utils/rsa')
+  const data = await passportRequest('/x/passport-login/web/login', {
+    source: 'main-fe-header',
+    username,
+    password: rsaEncryptPkcs1(key.key, key.hash + password),
+    keep: '0',
+    go_url: 'https://www.bilibili.com',
+    ...captchaForm(captcha),
+  })
+  return toLoginOutcome(data)
+}
+
+export async function getSmsCountries(): Promise<Array<{ code: string; name: string }>> {
+  const data = await passportRequest('/x/passport-login/web/country')
+  return (Array.isArray(data.list) ? data.list : []).map((c: any) => ({ code: String(c.country_code), name: String(c.cname) }))
+}
+
+export async function sendSmsCode(cid: string, tel: string, captcha: LoginCaptchaResult): Promise<{ captchaKey: string }> {
+  const data = await passportRequest('/x/passport-login/web/sms/send', {
+    cid,
+    tel,
+    source: 'main_web',
+    ...captchaForm(captcha),
+  })
+  return { captchaKey: data.captcha_key || '' }
+}
+
+export async function smsLogin(cid: string, tel: string, code: string, captchaKey: string): Promise<LoginOutcome> {
+  const data = await passportRequest('/x/passport-login/web/login/sms', {
+    cid,
+    tel,
+    code,
+    source: 'main_web',
+    captcha_key: captchaKey,
+    keep: 'true',
+    go_url: 'https://www.bilibili.com',
+  })
+  return toLoginOutcome(data)
 }

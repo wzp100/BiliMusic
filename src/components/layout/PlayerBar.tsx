@@ -22,6 +22,7 @@ import { useNowPlaying } from '@/contexts/NowPlayingContext'
 import { useAddToPlaylist } from '@/contexts/AddToPlaylistContext'
 import PlayQueue from '@/components/PlayQueue'
 import PlayerSlider from '@/components/PlayerSlider'
+import { useAppSettings } from '@/hooks/useAppSettings'
 
 const spring = {
   type: 'spring',
@@ -43,6 +44,8 @@ export default function PlayerBar() {
   const { open } = useNowPlaying()
   const { openAddToPlaylist } = useAddToPlaylist()
   const [queueOpen, setQueueOpen] = useState(false)
+  const { settings, setAppSettings } = useAppSettings()
+  const hasDesktopLyrics = Boolean(window.electronAPI?.desktopLyrics)
   const trackDuration = duration || player.currentTrack?.duration || 0
   const remaining = Math.max(trackDuration - progress, 0)
   const openArtistSpace = () => {
@@ -320,7 +323,7 @@ export default function PlayerBar() {
               const idx = modes.indexOf(player.repeatMode)
               player.setRepeatMode(modes[(idx + 1) % 3])
             }}
-            ariaLabel="循环模式"
+            ariaLabel={player.repeatMode === 'one' ? '单曲循环' : player.repeatMode === 'all' ? '列表循环' : '循环模式：关闭'}
           >
             <span style={{ position: 'relative', display: 'flex' }}>
               <Repeat size={18} />
@@ -375,9 +378,19 @@ export default function PlayerBar() {
           flexShrink: 0,
         }}
       >
-        <IconButton ariaLabel="歌词麦克风">
-          <Mic size={18} />
-        </IconButton>
+        {hasDesktopLyrics ? (
+          <IconButton
+            active={settings.desktopLyrics}
+            ariaLabel="桌面歌词"
+            onClick={() => setAppSettings({ desktopLyrics: !settings.desktopLyrics })}
+          >
+            <Mic size={18} />
+          </IconButton>
+        ) : (
+          <IconButton ariaLabel="歌词麦克风">
+            <Mic size={18} />
+          </IconButton>
+        )}
 
         <IconButton
           active={queueOpen}
@@ -451,6 +464,8 @@ function PlayButton({ isPlaying, loading, onClick }: { isPlaying: boolean; loadi
       type="button"
       onClick={onClick}
       disabled={loading}
+      aria-label={loading ? '正在加载' : isPlaying ? '暂停' : '播放'}
+      title={loading ? '正在加载' : isPlaying ? '暂停' : '播放'}
       whileHover={{ scale: loading ? 1 : 1.06, backgroundColor: 'var(--player-hover)' }}
       whileTap={{ scale: loading ? 1 : 0.94 }}
       transition={spring}
@@ -505,8 +520,9 @@ function TransportButton({
     <motion.button
       type="button"
       aria-label={ariaLabel}
+      title={ariaLabel}
       onClick={onClick}
-        whileHover={{ y: -1, color: active ? '#ff375f' : 'var(--player-text)' }}
+      whileHover={{ y: -1, color: active ? '#ff375f' : 'var(--player-text)' }}
       whileTap={{ scale: 0.9 }}
       transition={{ duration: 0.18 }}
       style={{
@@ -542,6 +558,7 @@ function IconButton({
     <motion.button
       type="button"
       aria-label={ariaLabel}
+      title={ariaLabel}
       onClick={onClick}
       whileHover={{
         scale: 1.04,

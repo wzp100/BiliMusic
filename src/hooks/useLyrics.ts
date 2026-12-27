@@ -7,6 +7,8 @@ import {
   chooseOfficialSubtitle,
   clearLyricCache,
   getOfficialSubtitleCandidates,
+  lyricCacheKey,
+  LYRICS_CHANGED_EVENT,
   type LyricResult,
   type LyricCandidate,
   type OfficialSubtitleOption,
@@ -45,6 +47,23 @@ export function useLyrics(track: Track | null, enabled: boolean) {
     if (!enabled || !track) return
     load(track)
     // 仅在曲目或官方字幕定位信息变化时重取
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, trackKey])
+
+  // 其他实例手动换了歌词：直接读缓存刷新，不经过 loading 态避免闪烁
+  useEffect(() => {
+    if (!enabled || !track) return
+    const key = lyricCacheKey(track)
+    const onChanged = async (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== key) return
+      const reqId = ++reqIdRef.current
+      const res = await getLyricForTrack(track)
+      if (reqId !== reqIdRef.current || !res) return
+      setResult(res)
+      setStatus(res.synced ? 'ok' : 'unsynced')
+    }
+    window.addEventListener(LYRICS_CHANGED_EVENT, onChanged)
+    return () => window.removeEventListener(LYRICS_CHANGED_EVENT, onChanged)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, trackKey])
 

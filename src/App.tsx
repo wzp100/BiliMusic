@@ -6,6 +6,7 @@ import { NowPlayingProvider } from '@/contexts/NowPlayingContext'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
 import { AddToPlaylistProvider } from '@/contexts/AddToPlaylistContext'
 import LoginDialog from '@/components/LoginDialog'
+import DesktopLyricsBridge from '@/components/DesktopLyricsBridge'
 import MainLayout from '@/components/layout/MainLayout'
 import Discover from '@/pages/Discover'
 import SearchPage from '@/pages/Search'
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <AuthProvider>
       <PlayerProvider>
+        <DesktopLyricsBridge />
         <NowPlayingProvider>
           <AddToPlaylistProvider>
             <Routes>
