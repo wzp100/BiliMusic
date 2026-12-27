@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -44,25 +44,25 @@ jobs:
           if git cat-file -e "$BASE:$baseline" 2>/dev/null; then
             git diff --exit-code "$BASE" HEAD -- "$baseline"
           fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.13'
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
       - uses: swift-actions/setup-swift@v2
         with:
           swift-version: '6.2'
       - run: cargo xtask doctor
-      - run: cargo xtask check
-      - run: cargo xtask test bindings
-      - run: cargo xtask test performance
+      - run: python3 .github/annotate.py cargo xtask check
+      - run: python3 .github/annotate.py cargo xtask test bindings
+      - run: python3 .github/annotate.py cargo xtask test performance
       - run: git diff --exit-code
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: evidence-core
@@ -73,24 +73,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.13'
-      - uses: android-actions/setup-android@v3
       - name: Select SDK and enable virtualization
         run: |
           rustup target add aarch64-linux-android x86_64-linux-android
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk"
+          "$sdk" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          test -x "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-      - run: cargo xtask build android
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -w /dev/kvm
+      - id: built
+        run: python3 .github/annotate.py cargo xtask build android
       - name: Compose host, visual regression, Media3 and Android device scenarios
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -99,12 +104,12 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: cargo xtask test android
-      - run: cargo xtask package android
-        if: '!cancelled()'
+          script: python3 .github/annotate.py cargo xtask test android
+      - run: python3 .github/annotate.py cargo xtask package android
+        if: success() || (failure() && steps.built.outcome == 'success')
       - run: git diff --exit-code
         if: '!cancelled()'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: evidence-android
@@ -112,7 +117,7 @@ jobs:
             build/reports/android-host.json
             build/reports/android.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: diagnostics-android
@@ -120,7 +125,7 @@ jobs:
             build/screenshots/
             platforms/android/app/build/reports/
             platforms/android/app/build/outputs/androidTest-results/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: product-android
@@ -135,7 +140,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: product-android
           path: packages
@@ -183,7 +188,7 @@ jobs:
           grep -Fx 'Signer #1 certificate SHA-256 digest: 1b88e8370794746f54e18326483cb28e62d12e8ceadbd3215e0f9cc18bc51068' signature.txt
           "$tools/zipalign" -c -P 16 4 "$NAME"
           sha256sum "$NAME" > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-signed-preview
           path: |
@@ -192,36 +197,92 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Maintainers opt in by preparing a private draft at this SHA. Never run
+  # repository code in this job, create releases or replace existing files.
+  stage-android-preview:
+    if: github.event_name == 'push' && github.repository == 'wzp100/BiliMusic' && startsWith(github.ref, 'refs/heads/release/native-')
+    needs: [sign-android-preview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Locate an existing preview draft for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        id: preview
+        run: |
+          set -euo pipefail
+          tag="v${GITHUB_REF_NAME#release/native-}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$tag" --arg rev "$GITHUB_SHA" '
+              .[] | select(.tag_name == $tag and .draft and .prerelease and .target_commitish == $rev) | .id')
+          if [[ "$existing" =~ ^[0-9]+$ ]]; then
+            echo "id=$existing" >> "$GITHUB_OUTPUT"
+            echo "TAG=$tag" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/download-artifact@v8
+        if: steps.preview.outputs.id
+        with:
+          name: android-signed-preview
+          path: distribution
+      - uses: actions/download-artifact@v8
+        if: steps.preview.outputs.id
+        with:
+          pattern: evidence-*
+          path: evidence
+          merge-multiple: true
+      - name: Verify Android and core evidence and stage files for review
+        if: steps.preview.outputs.id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ steps.preview.outputs.id }}
+        run: |
+          set -euo pipefail
+          for suite in core contracts android-host android; do
+            jq -e --arg rev "$GITHUB_SHA" '.ok == true and .revision == $rev and .state == "completed"' "evidence/$suite.json"
+          done
+          zip -qj "evidence-$GITHUB_SHA.zip" evidence/*.json
+          cd distribution
+          apk="BiliMusic-Android-${TAG#v}.apk"
+          sha256sum "$apk" | cmp - SHA256SUMS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 1b88e8370794746f54e18326483cb28e62d12e8ceadbd3215e0f9cc18bc51068' "$RUNNER_TEMP/cert.txt"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" |
+            jq -e --arg tag "$TAG" --arg rev "$GITHUB_SHA" '.tag_name == $tag and .draft and .prerelease and .target_commitish == $rev'
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$apk" SHA256SUMS.txt "../evidence-$GITHUB_SHA.zip"
+
   windows:
     runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_WINDOWS_RUNNER) || 'windows-2025' }}
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
-      - run: cargo xtask build windows
-      - run: cargo xtask test windows
-      - run: cargo xtask package windows
+      - run: python .github/annotate.py cargo xtask build windows
+      - run: python .github/annotate.py cargo xtask test windows
+      - run: python .github/annotate.py cargo xtask package windows
         if: '!cancelled()'
       - run: git diff --exit-code
         if: '!cancelled()'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: evidence-windows
           path: build/reports/windows.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: diagnostics-windows
           path: |
             build/results/
             build/screenshots/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: product-windows
@@ -236,7 +297,7 @@ jobs:
     runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_APPLE_RUNNER) || 'macos-15' }}
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install XcodeGen and the XCFramework targets
@@ -244,25 +305,25 @@ jobs:
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
           xcodebuild -version
-      - run: cargo xtask build ${{ matrix.platform }}
+      - run: python3 .github/annotate.py cargo xtask build ${{ matrix.platform }}
         if: matrix.platform != 'ipados'
-      - run: cargo xtask test ${{ matrix.platform }}
-      - run: cargo xtask package ${{ matrix.platform }}
+      - run: python3 .github/annotate.py cargo xtask test ${{ matrix.platform }}
+      - run: python3 .github/annotate.py cargo xtask package ${{ matrix.platform }}
         if: "!cancelled() && matrix.platform != 'ipados'"
       - run: git diff --exit-code
         if: '!cancelled()'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: evidence-${{ matrix.platform }}
           path: build/reports/${{ matrix.platform }}.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: diagnostics-${{ matrix.platform }}
           path: build/results/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && matrix.platform != 'ipados'
         with:
           name: product-${{ matrix.platform }}
@@ -274,13 +335,13 @@ jobs:
     runs-on: [self-hosted, linux, x64, bilimusic-android-device]
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: cargo xtask doctor
-      - run: cargo xtask test android
-      - run: cargo xtask test android-device
-      - uses: actions/upload-artifact@v4
+      - run: python3 .github/annotate.py cargo xtask test android
+      - run: python3 .github/annotate.py cargo xtask test android-device
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: physical-android
@@ -296,17 +357,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: evidence-*
           path: build/reports/
           merge-multiple: true
       - name: Require current passing evidence for every platform
         if: always()
-        run: cargo xtask parity
+        run: python3 .github/annotate.py cargo xtask parity
       - name: Show all missing and failed cells in the job summary
         if: always()
         run: cat build/reports/parity.md >> "$GITHUB_STEP_SUMMARY"
@@ -315,13 +376,13 @@ jobs:
         env:
           ALL_GREEN: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
         run: test "$ALL_GREEN" = true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: product-*
           path: build/packages/
           merge-multiple: true
-      - run: cargo xtask verify packages
-      - uses: actions/upload-artifact@v4
+      - run: python3 .github/annotate.py cargo xtask verify packages
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: verification

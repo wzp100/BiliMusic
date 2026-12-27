@@ -133,7 +133,16 @@ fn doctor() -> Value {
 }
 
 fn bindings() -> Result<()> {
-    run(cargo().args(["build", "--locked", "--workspace"]))?;
+    // Building the entire workspace here may try to relink the currently
+    // running xtask executable. Windows holds an exclusive lock on it.
+    run(cargo().args([
+        "build",
+        "--locked",
+        "-p",
+        "bilimusic-core",
+        "-p",
+        "bm-bindgen",
+    ]))?;
     let debug = target_dir().join("debug");
     let library = debug.join(format!(
         "{}bilimusic_core{}",

@@ -77,6 +77,8 @@ BILIMUSIC_ANDROID_TIMEOUT_MS=600000 cargo xtask test android
 
 授权维护者推送 `release/native-2.0.0-preview.1` 这类短期分支时，会运行全平台验证。分支名必须和包内版本相符。核心和 Android 通过后，独立的签名任务检查未签名包、提交和测试状态，再使用仓库原有的 Android 签名配置。签名证书与 v1.1.0 对照，制品名为 `android-signed-preview`。只有该任务使用签名凭据，不运行仓库代码，不自动发布。预览版必须明确标为预发布，不更新稳定分发入口。全平台正式版仍由下方的一致性检查和包校验约束。
 
+如需把 Android 安装包放入 GitHub 发布草稿，先准备与分支版本相同的预发布草稿（例如 `v2.0.0-preview.1`），目标设为完整的提交 SHA。只有版本和提交都匹配时，独立任务才会把校验过的 APK、SHA256SUMS.txt 和测试报告压缩包上传到草稿中。它不会创建或发布版本，也不会替换已有文件。发布前应核对证书、安装和数据迁移结果，移除草稿中供内部复查的测试报告。若没有匹配的草稿，可在当前 Actions 运行中手动下载制品。
+
 ## Windows
 
 使用 Windows 10 2004 或更新系统、.NET SDK 8.0.4xx、Visual Studio 2022 的 C++ 桌面工具与 Windows SDK 10.0.26100，安装 PowerShell 7。Rust 使用 `x86_64-pc-windows-msvc`。WinUI 3 与 Windows App SDK 版本在应用项目和 NuGet 锁文件内。人机验证需要系统 WebView2 Runtime。
