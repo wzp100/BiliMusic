@@ -4,13 +4,15 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import crypto from 'node:crypto'
 import { emitUpdater, ulog } from './updaterBus'
+import { build } from '../package.json'
 
 // 渲染热补丁：从 GitHub Releases 下发 renderer-<version>.asar，校验后由 app:// 从可写沙箱加载。
 // 单文件 asar（桌面端 net.fetch 读 asar 内部已被现有打包路径证明可用），无需解压、原子可回滚。
 // 鸿蒙：原生移植层能力（沙箱可写 / net.fetch 读 asar / 外网下载）未知 —— 全程防御化，
 // 任一能力缺失即优雅降级到包内 dist，绝不崩；坏包经 ready 心跳缺失自动回滚并加入黑名单。
-const REPO = 'HanversionOvO/BiliMusic'
-const RELEASE_BASE = `https://github.com/${REPO}/releases/latest/download`
+const { owner, repo } = build.publish[0]
+export const RELEASES_URL = `https://github.com/${owner}/${repo}/releases/latest`
+const RELEASE_BASE = `${RELEASES_URL}/download`
 export const OTA_MANIFEST_URL = `${RELEASE_BASE}/ota.json`
 
 export interface OtaManifest {

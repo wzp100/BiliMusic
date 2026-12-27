@@ -268,7 +268,8 @@ struct SettingsView: View {
 
             settingsCard(title: "关于", symbol: "info.circle.fill") {
                 row("BiliMusic", subtitle: "把 Bilibili 变成精致的音乐资料库") {
-                    Text("1.0.2").foregroundStyle(.secondary)
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
+                        .foregroundStyle(.secondary)
                 }
                 Divider().opacity(0.4)
                 row("平台", subtitle: "原生 SwiftUI · Liquid Glass") {

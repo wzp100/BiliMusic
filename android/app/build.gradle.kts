@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -19,8 +20,10 @@ val keystoreProperties = Properties().apply {
 fun signingValue(name: String): String? =
     (keystoreProperties.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
 
-// 推送 v1.2.3 形式的标签时自动采用对应的版本号与版本代码。
-val tagVersion = Regex("^v(\\d+)\\.(\\d+)\\.(\\d+)$").find(System.getenv("GITHUB_REF_NAME").orEmpty())
+val packageJson = providers.fileContents(rootProject.layout.projectDirectory.file("../package.json")).asText.get()
+val appVersion = (JsonSlurper().parseText(packageJson) as Map<*, *>)["version"] as String
+val versionParts = appVersion.split('.').map(String::toInt)
+require(versionParts.size == 3 && versionParts.all { it in 0..99 } && versionParts.any { it > 0 })
 
 android {
     namespace = "com.hanversion.bilimusic.android"
@@ -31,12 +34,8 @@ android {
         applicationId = "com.hanversion.bilimusic.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = tagVersion?.let {
-            it.groupValues[1].toInt() * 10000 + it.groupValues[2].toInt() * 100 + it.groupValues[3].toInt()
-        } ?: 1
-        versionName = tagVersion?.let {
-            "${it.groupValues[1]}.${it.groupValues[2]}.${it.groupValues[3]}"
-        } ?: "1.0.0"
+        versionCode = versionParts.fold(0) { acc, part -> acc * 100 + part }
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

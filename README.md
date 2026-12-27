@@ -13,7 +13,9 @@
     ·
     <a href="./apple/README.md">Apple 原生版</a>
     ·
-    <a href="https://github.com/HanversionOvO/BiliMusic">GitHub</a>
+    <a href="./android/README.md">Android 原生版</a>
+    ·
+    <a href="https://github.com/wzp100/BiliMusic/releases/latest">下载最新版</a>
   </p>
   <p>
     <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=111" />

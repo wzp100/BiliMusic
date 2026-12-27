@@ -27,6 +27,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { createPlaylistsExport, importPlaylistsFromText } from '@/utils/storage'
 import { runSync, forceUpload, forceDownload, getLastSync, SYNC_STATE_EVENT, WEBDAV_CONFIGURED_EVENT, type SyncResult } from '@/utils/sync'
 import type { AppSettings, SidebarState, ThemeMode } from '@/types'
+import { version } from '../../package.json'
 
 export default function Settings() {
   const { mode, setMode } = useTheme()
@@ -34,7 +35,7 @@ export default function Settings() {
   const { isLoggedIn, username, avatar, logout, setShowLogin } = useAuth()
   const importInputRef = useRef<HTMLInputElement | null>(null)
   const [playlistTransferMessage, setPlaylistTransferMessage] = useState('')
-  const [appVersion, setAppVersion] = useState('1.0.0')
+  const [appVersion, setAppVersion] = useState(version)
   const [updateStatus, setUpdateStatus] = useState('')
   const [updateAction, setUpdateAction] = useState<'restart' | 'reload' | null>(null)
 

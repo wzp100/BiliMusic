@@ -1,12 +1,14 @@
 {
   "name": "bilimusic",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "BiliMusic - 基于 Bilibili 的桌面音乐播放器",
   "author": "Hanversion",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
+    "version": "node scripts/sync-version.mjs",
+    "version:check": "node scripts/sync-version.mjs --check",
     "dev": "vite",
     "build": "vite build && npm run copy-preload",
     "preview": "vite preview",
@@ -50,7 +52,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "HanversionOvO",
+        "owner": "wzp100",
         "repo": "BiliMusic"
       }
     ],

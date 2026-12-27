@@ -120,7 +120,7 @@ chmod +x scripts/package-macos.sh
 产物路径为：
 
 ```text
-apple/dist/BiliMusic-1.0.2-macOS.dmg
+apple/dist/BiliMusic-<version>-macOS.dmg
 ```
 
 默认使用 ad-hoc 签名，适合本机安装与测试。若要使用自己的开发证书：
