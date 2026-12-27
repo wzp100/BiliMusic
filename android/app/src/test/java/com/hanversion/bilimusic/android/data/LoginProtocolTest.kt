@@ -66,13 +66,31 @@ class LoginProtocolTest {
         assertThrows(BiliError.Decode::class.java) { LoginProtocol.smsKey(json("""{"code":0,"data":{}}""")) }
         assertThrows(BiliError.Unsupported::class.java) { LoginProtocol.smsKey(json("""{"code":1003}""")) }
         val key = LoginProtocol.smsKey(json("""{"code":0,"data":{"captcha_key":"ticket"}}"""))
-        val ticket = SmsTicket("12345678901", 1, key, 100)
-        assertTrue(ticket.matches("12345678901", 1, 300099))
-        assertFalse(ticket.matches("12345678901", 1, 300100))
-        assertFalse(ticket.matches("12345678901", 5, 200))
-        assertFalse(ticket.matches("12345678902", 1, 200))
-        assertFalse(SmsTicket.validNumber("123", 1))
-        assertTrue(SmsTicket.validNumber("12345678901", 1))
+        val number = requireNotNull(Country.Mainland.number("12345678901"))
+        val ticket = SmsTicket(number, key, 100)
+        assertTrue(ticket.matches(Country.Mainland.number("+86 12345678901"), 300099))
+        assertFalse(ticket.matches(number, 300100))
+        assertFalse(ticket.matches(Country("中国香港", "852").number("12345678901"), 200))
+        assertFalse(ticket.matches(Country.Mainland.number("12345678902"), 200))
+        assertFalse(ticket.matches(null, 200))
+    }
+
+    @Test fun pastedDialCodesAndSeparatorsAreRemovedExactlyOnce() {
+        val expected = SmsNumber("86", "13800138000")
+        listOf("13800138000", "138 0013 8000", "138-0013-8000", "(+86) 138 0013 8000",
+            "0086 13800138000", "8613800138000", "＋８６ １３８００１３８０００").forEach {
+            assertEquals(it, expected, Country.Mainland.number(it))
+        }
+        assertEquals(SmsNumber("1", "2025550123"), Country("美国", "1").number("+1 (202) 555-0123"))
+        assertEquals(SmsNumber("852", "86123456"), Country("中国香港", "852").number("86123456"))
+    }
+
+    @Test fun rejectMismatchedPrefixesAndMalformedNumbersWithoutTruncating() {
+        listOf("", "123", "23800138000", "138001380001", "+1 13800138000", "00852 13800138000",
+            "+868613800138000", "138abc00138000", "+86+13800138000", "13800138000转123")
+            .forEach { assertNull(it, Country.Mainland.number(it)) }
+        assertNull(Country("美国", "1").number("+86 13800138000"))
+        assertNull(Country("中国香港", "852").number("123456789012345678"))
     }
 
     @Test fun webLoginFiltersCookiesAndKeepsEncodedValues() {

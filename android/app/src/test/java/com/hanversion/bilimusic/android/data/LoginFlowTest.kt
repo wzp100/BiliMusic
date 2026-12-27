@@ -47,11 +47,14 @@ class LoginFlowTest {
             when (path) {
                 "/x/passport-login/web/sms/send" -> {
                     sends++
-                    assertEquals("1", form["cid"])
+                    assertEquals("86", form["cid"])
+                    assertEquals("12345678901", form["tel"])
                     assertEquals("solved", form["challenge"])
                     """{"code":0,"data":{"captcha_key":"ticket"}}"""
                 }
                 "/x/passport-login/web/login/sms" -> {
+                    assertEquals("86", form["cid"])
+                    assertEquals("12345678901", form["tel"])
                     assertEquals("ticket", form["captcha_key"])
                     if (form["code"] == "000000") """{"code":1006,"message":"验证码错误"}"""
                     else {
@@ -67,13 +70,51 @@ class LoginFlowTest {
             }
         }
         val captcha = CaptchaChallenge("token", "geetest", "gt", "solved")
-        val key = api.sendLoginSms("12345678901", 1, captcha, "v", "s")
-        assertTrue(api.loginWithSms("12345678901", 1, "000000", key) is LoginResult.Failed)
-        assertSame(LoginResult.CheckSession, api.loginWithSms("12345678901", 1, "123456", key))
+        val number = requireNotNull(Country.Mainland.number("+86 123-4567-8901"))
+        val key = api.sendLoginSms(number, captcha, "v", "s")
+        assertTrue(api.loginWithSms(number, "000000", key) is LoginResult.Failed)
+        assertSame(LoginResult.CheckSession, api.loginWithSms(number, "123456", key))
         assertTrue(runCatching { api.verifiedUser() }.exceptionOrNull() is BiliError.Transport)
         assertEquals(42L, api.verifiedUser().mid)
         assertEquals(1, sends)
         assertEquals(2, checks)
+    }
+
+    @Test fun bothSmsRequestsUseTheWebDialCodeAndNeverTheCountryRowId() = runBlocking {
+        val forms = mutableListOf<Map<String, String>>()
+        val api = client { path, form ->
+            when (path) {
+                "/x/passport-login/web/country" -> """{"code":0,"data":{"list":[
+                    {"id":1,"country_code":"86","cname":"中国大陆"},
+                    {"id":5,"country_code":"852","cname":"中国香港"},
+                    {"id":4,"country_code":"1","cname":"美国"},
+                    {"id":9,"country_code":"1","cname":"加拿大"},
+                    {"id":7,"cname":"缺少区号"}
+                ]}}"""
+                "/x/passport-login/web/sms/send" -> {
+                    forms.add(form)
+                    """{"code":0,"data":{"captcha_key":"key"}}"""
+                }
+                "/x/passport-login/web/login/sms" -> {
+                    forms.add(form)
+                    """{"code":0,"data":{"status":0}}"""
+                }
+                else -> error(path)
+            }
+        }
+        val countries = api.loginCountries()
+        assertEquals(listOf("86", "852", "1", "1"), countries.map { it.dialCode })
+        assertEquals(Country.Mainland, countries.first())
+        val captcha = CaptchaChallenge("token", "geetest", "gt", "solved")
+        val number = requireNotNull(countries[1].number("+852 5123 4567"))
+        val key = api.sendLoginSms(number, captcha, "v", "s")
+        api.loginWithSms(number, "001234", key)
+        assertEquals(2, forms.size)
+        for (form in forms) {
+            assertEquals("852", form["cid"])
+            assertEquals("51234567", form["tel"])
+        }
+        assertEquals("001234", forms.last()["code"])
     }
 
     @Test fun verificationRequiresAnExplicitSmsAndExchangeBeforeCheckingTheAccount() = runBlocking {

@@ -20,6 +20,38 @@ sealed interface LoginResult {
 
 class PhoneChallenge(val temporaryCode: String, val requestId: String)
 
+data class Country(val name: String, val dialCode: String) {
+    internal fun number(input: String): SmsNumber? {
+        val compact = buildString {
+            for (ch in input) when {
+                ch.isDigit() -> append(ch.digitToInt())
+                ch.isWhitespace() || ch in "-‐‑–()（）" -> Unit
+                ch in "+＋" && isEmpty() -> append('+')
+                else -> return null
+            }
+        }
+        val mainland = dialCode == Mainland.dialCode
+        val tel = when {
+            compact.startsWith("+$dialCode") -> compact.drop(1 + dialCode.length)
+            compact.startsWith("00$dialCode") -> compact.drop(2 + dialCode.length)
+            compact.startsWith('+') || compact.startsWith("00") -> return null
+            mainland && compact.length == 13 && compact.startsWith(dialCode) -> compact.drop(dialCode.length)
+            else -> compact
+        }
+        if (mainland && (tel.length != 11 || !tel.startsWith('1'))) return null
+        if (tel.length < 5 || tel.length + dialCode.length > 15) return null
+        return SmsNumber(dialCode, tel)
+    }
+
+    companion object {
+        val Mainland = Country("中国大陆", "86")
+    }
+}
+
+internal data class SmsNumber(val dialCode: String, val tel: String) {
+    val form get() = mapOf("cid" to dialCode, "tel" to tel, "source" to "main_web", "go_url" to "https://www.bilibili.com")
+}
+
 internal object LoginProtocol {
     const val WEB_LOGIN = "${BiliSession.PASSPORT}/h5-app/passport/login"
     private val webHosts = setOf(

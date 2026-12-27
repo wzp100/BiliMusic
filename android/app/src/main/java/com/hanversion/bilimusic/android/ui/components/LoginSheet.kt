@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -68,7 +71,7 @@ fun LoginSheet(
     var showPassword by remember { mutableStateOf(false) }
     var tel by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var country by remember { mutableStateOf(Country(1, "中国大陆", "86")) }
+    var country by remember { mutableStateOf(Country.Mainland) }
     var menu by remember { mutableStateOf(false) }
     val mode = if (state.verifyingPhone) Mode.SMS else state.mode
 
@@ -93,7 +96,7 @@ fun LoginSheet(
         val login = {
             focus.clearFocus()
             if (mode == Mode.PASSWORD) viewModel.loginWithPassword(username, password)
-            else viewModel.loginWithSms(tel, country.id, code)
+            else viewModel.loginWithSms(tel, country, code)
         }
         val scroll = rememberScrollState()
         LaunchedEffect(state.mode) { scroll.scrollTo(0) }
@@ -154,32 +157,29 @@ fun LoginSheet(
                     if (!state.verifyingPhone) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             OutlinedButton(onClick = { menu = true }, enabled = !state.submitting) {
-                                Text("+${country.code} ▾")
+                                Text("+${country.dialCode} ▾")
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                state.countries.ifEmpty { listOf(country) }.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text("${item.name} +${item.code}") },
-                                        onClick = {
-                                            if (country.id != item.id) {
-                                                viewModel.phoneChanged()
+                                val choices = state.countries.ifEmpty { listOf(country) }
+                                LazyColumn(Modifier.size(width = 280.dp, height = (minOf(7, choices.size) * 48).dp)) {
+                                    items(choices) { item ->
+                                        DropdownMenuItem(
+                                            text = { Text("${item.name} +${item.dialCode}") },
+                                            onClick = {
+                                                if (country.dialCode != item.dialCode) viewModel.phoneChanged(tel, item)
                                                 country = item
-                                            }
-                                            menu = false
-                                        },
-                                    )
+                                                menu = false
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
                         OutlinedTextField(
                             value = tel,
                             onValueChange = { raw ->
-                                val digits = if (raw.trim().startsWith("+${country.code}")) {
-                                    raw.trim().removePrefix("+${country.code}")
-                                } else raw
-                                val number = digits.filter { it in '0'..'9' }.take(15)
-                                if (number != tel) viewModel.phoneChanged()
-                                tel = number
+                                if (raw != tel) viewModel.phoneChanged(raw, country)
+                                tel = raw
                             },
                             label = { Text("手机号") }, enabled = !state.submitting,
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -197,7 +197,7 @@ fun LoginSheet(
                         OutlinedButton(
                             onClick = {
                                 focus.clearFocus()
-                                viewModel.sendSms(tel, country.id)
+                                viewModel.sendSms(tel, country)
                             },
                             enabled = !state.submitting && state.smsCooldown == 0,
                         ) {
@@ -254,7 +254,7 @@ fun LoginSheet(
         GeetestDialog(
             challenge = captcha,
             onSuccess = { challenge, validate, seccode ->
-                viewModel.finishCaptcha(challenge, validate, seccode, username, password, tel, country.id)
+                viewModel.finishCaptcha(challenge, validate, seccode, username, password)
             },
             onFailed = viewModel::dismissCaptcha,
             onClose = { viewModel.dismissCaptcha() },

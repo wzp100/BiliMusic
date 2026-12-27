@@ -36,7 +36,14 @@ class LoginSheetTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun smsErrorsKeepTheSheetAndTicketUntilThePhoneChanges() {
-        val phone = "12345678901"
+        verifySmsForm("86", "12345678901", "+86 123-4567-8901")
+    }
+
+    @Test fun switchingTheRegionUsesTheSelectedDialCode() {
+        verifySmsForm("852", "51234567", "+852 5123 4567")
+    }
+
+    private fun verifySmsForm(dialCode: String, phone: String, input: String) {
         val sends = AtomicInteger()
         val submissions = AtomicInteger()
         val jar = PersistentCookieJar()
@@ -46,8 +53,17 @@ class LoginSheetTest {
         })
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
+            val form = request.body as? FormBody
+            val fields = if (form == null) emptyMap() else (0 until form.size).associate { form.name(it) to form.value(it) }
+            if (form != null) {
+                assertEquals(dialCode, fields["cid"])
+                assertEquals(phone, fields["tel"])
+            }
             val payload = when (request.url.encodedPath) {
-                "/web/generic/country/list" -> """{"code":0,"data":{"common":[]}}"""
+                "/x/passport-login/web/country" -> """{"code":0,"data":{"list":[
+                    {"id":1,"country_code":"86","cname":"中国大陆"},
+                    {"id":5,"country_code":"852","cname":"中国香港"}
+                ]}}"""
                 "/x/passport-login/captcha" ->
                     """{"code":0,"data":{"token":"test","type":"geetest","geetest":{"gt":"test","challenge":"test"}}}"""
                 "/x/passport-login/web/sms/send" -> {
@@ -55,9 +71,6 @@ class LoginSheetTest {
                     """{"code":0,"data":{"captcha_key":"ticket"}}"""
                 }
                 "/x/passport-login/web/login/sms" -> {
-                    val form = request.body as FormBody
-                    val fields = (0 until form.size).associate { form.name(it) to form.value(it) }
-                    assertEquals(phone, fields["tel"])
                     assertEquals("ticket", fields["captcha_key"])
                     submissions.incrementAndGet()
                     when (fields["code"]) {
@@ -79,13 +92,23 @@ class LoginSheetTest {
             if (open.value) {
                 LaunchedEffect(model) {
                     model.state.first { it.captcha != null }
-                    model.finishCaptcha("test", "test", "test", "", "", phone, 1)
+                    model.finishCaptcha("test", "test", "test", "", "")
                 }
                 LoginSheet(onDismiss = { open.value = false }, onSuccess = { open.value = false }, viewModel = model)
             }
         }
 
-        compose.onNodeWithText("手机号").performTextInput(phone)
+        compose.waitUntil(5000) { model.state.value.countries.size == 2 }
+        if (dialCode == "852") {
+            compose.onNodeWithText("+86 ▾").performClick()
+            compose.onNodeWithText("中国香港 +852").performClick()
+            compose.onNodeWithText("+852 ▾").assertExists()
+        }
+        compose.onNodeWithText("手机号").performTextInput("+1 2025550123")
+        compose.onNodeWithText("获取验证码").performClick()
+        compose.onNodeWithText("区号", substring = true).assertExists()
+        assertEquals(0, sends.get())
+        compose.onNodeWithText("手机号").performTextReplacement(input)
         compose.onNodeWithText("获取验证码").performClick()
         compose.waitUntil(5000) { model.state.value.smsSent }
         val code = compose.onNodeWithText("短信验证码")
@@ -100,6 +123,7 @@ class LoginSheetTest {
             assertFalse(model.state.value.succeeded)
         }
         submit("000000", "验证码错误")
+        compose.onNodeWithText("手机号").performTextReplacement(phone)
         submit("111111", "网络请求失败")
         submit("222222", "未收到登录凭据")
         assertEquals(1, sends.get())

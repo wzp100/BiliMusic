@@ -78,8 +78,6 @@ data class CaptchaChallenge(
 /** 登录公钥与盐值；盐值有效期只有 20 秒。 */
 data class LoginKey(val salt: String, val publicKey: String)
 
-data class Country(val id: Int, val name: String, val code: String)
-
 /**
  * Bilibili 接口封装。
  *
@@ -894,16 +892,19 @@ class BiliApi @Inject constructor(
         return LoginKey(salt = data["hash"].string(), publicKey = data["key"].string())
     }
 
-    /** 常用国家与地区（短信登录用）。 */
     suspend fun loginCountries(): List<Country> {
         val data = session.send(
-            "/web/generic/country/list",
+            "/x/passport-login/web/country",
             base = BiliSession.PASSPORT,
             referer = "${BiliSession.PASSPORT}/login",
         ).asObject()
-        return data["common"].asArray().map { row ->
-            Country(id = row["id"].int(), name = row["cname"].string(), code = row["country_id"].string())
-        }
+        return data["list"].asArray().mapNotNull { row ->
+            val name = row["cname"].string().trim()
+            val dialCode = row["country_code"].string()
+            if (name.isBlank() || dialCode.length !in 1..4 || dialCode.startsWith('0') ||
+                dialCode.any { it !in '0'..'9' }) return@mapNotNull null
+            Country(name, dialCode)
+        }.distinct()
     }
 
     /** 账号（手机号或邮箱）+ 密码登录。 */
@@ -934,19 +935,15 @@ class BiliApi @Inject constructor(
     }
 
     /** 发送短信验证码，返回短信登录用的 captcha_key。 */
-    suspend fun sendLoginSms(
-        tel: String,
-        cid: Int,
+    internal suspend fun sendLoginSms(
+        number: SmsNumber,
         captcha: CaptchaChallenge,
         validate: String,
         seccode: String,
     ): String {
         val json = passportForm(
             "/x/passport-login/web/sms/send",
-            form = mapOf(
-                "cid" to cid.toString(),
-                "tel" to tel,
-                "source" to "main_web",
+            form = number.form + mapOf(
                 "token" to captcha.token,
                 "challenge" to captcha.challenge,
                 "validate" to validate,
@@ -957,16 +954,12 @@ class BiliApi @Inject constructor(
     }
 
     /** 手机号 + 短信验证码登录。 */
-    suspend fun loginWithSms(tel: String, cid: Int, code: String, captchaKey: String): LoginResult {
+    internal suspend fun loginWithSms(number: SmsNumber, code: String, captchaKey: String): LoginResult {
         val json = passportForm(
             "/x/passport-login/web/login/sms",
-            form = mapOf(
-                "cid" to cid.toString(),
-                "tel" to tel,
+            form = number.form + mapOf(
                 "code" to code,
-                "source" to "main_web",
                 "captcha_key" to captchaKey,
-                "go_url" to "https://www.bilibili.com",
                 "keep" to "true",
             ),
         )

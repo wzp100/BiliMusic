@@ -14,6 +14,7 @@ import com.hanversion.bilimusic.android.data.Country
 import com.hanversion.bilimusic.android.data.LoginProtocol
 import com.hanversion.bilimusic.android.data.LoginResult
 import com.hanversion.bilimusic.android.data.QrPollStatus
+import com.hanversion.bilimusic.android.data.SmsNumber
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -65,6 +66,7 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
     private var cooldownJob: Job? = null
     private var countriesJob: Job? = null
     private var sms: SmsTicket? = null
+    private var captchaNumber: SmsNumber? = null
     private var smsSession: BiliApi? = null
     private var verificationKey: String? = null
     private var resendAt = 0L
@@ -83,8 +85,7 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
         cooldownJob?.cancel()
         countriesJob?.cancel()
         verificationKey = null
-        sms = null
-        smsSession = null
+        clearSms()
         api.session.cookieJar.clear()
         _state.update { UiState(mode = it.mode, countries = it.countries) }
     }
@@ -157,9 +158,10 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
         }
     }
 
-    private fun loadCaptcha(action: Action) {
+    private fun loadCaptcha(action: Action, number: SmsNumber? = null) {
         if (state.value.submitting) return
         captchaJob?.cancel()
+        captchaNumber = number
         _state.update { it.copy(captchaLoading = true, captcha = null, captchaAction = action, message = "") }
         captchaJob = viewModelScope.launch {
             try {
@@ -167,6 +169,7 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
                 _state.update { it.copy(captcha = challenge, captchaLoading = false) }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                captchaNumber = null
                 _state.update { it.copy(captchaLoading = false, captchaAction = null) }
                 showError(error.userMessage())
             }
@@ -175,11 +178,12 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
 
     fun finishCaptcha(
         challenge: String, validate: String, securityCode: String,
-        username: String, password: String, tel: String, cid: Int,
+        username: String, password: String,
     ) {
         val current = state.value
         val action = current.captchaAction ?: return
         val captcha = current.captcha?.copy(challenge = challenge) ?: return
+        val number = captchaNumber
         dismissCaptcha()
         if (validate.isBlank() || challenge.isBlank()) return showError("未取得人机验证结果，请重试")
         val seccode = securityCode.ifEmpty { "$validate|jordan" }
@@ -191,8 +195,9 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
                 if (phone != null) {
                     verificationKey = api.sendVerificationSms(phone, captcha, validate, seccode)
                 } else {
-                    val key = api.sendLoginSms(tel, cid, captcha, validate, seccode)
-                    sms = SmsTicket(tel, cid, key, SystemClock.elapsedRealtime())
+                    if (number == null) throw BiliError.Unsupported("请重新输入手机号并获取验证码")
+                    val key = api.sendLoginSms(number, captcha, validate, seccode)
+                    sms = SmsTicket(number, key, SystemClock.elapsedRealtime())
                     smsSession = api
                 }
                 resendAt = SystemClock.elapsedRealtime() + 60_000
@@ -206,6 +211,7 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
     }
 
     fun dismissCaptcha(message: String = "") {
+        captchaNumber = null
         _state.update { it.copy(captcha = null, captchaAction = null, message = message, messageIsInfo = false) }
     }
 
@@ -214,24 +220,29 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
         loadCaptcha(Action.LOGIN)
     }
 
-    fun phoneChanged() {
-        if (sms == null) return
+    fun phoneChanged(tel: String, country: Country) {
+        if (sms != null && sms?.number == country.number(tel)) return
         clearSms()
         _state.update { it.copy(smsSent = false, message = "", retryCheck = false, verification = null) }
     }
 
     private fun clearSms() {
+        captchaNumber = null
         sms = null
         smsSession = null
     }
 
-    fun sendSms(tel: String, cid: Int) {
+    fun sendSms(tel: String, country: Country) {
         if (state.value.smsCooldown > 0) return
-        if (!state.value.verifyingPhone && !SmsTicket.validNumber(tel, cid)) return showError("请检查手机号和国家或地区")
-        loadCaptcha(Action.SEND)
+        if (state.value.verifyingPhone) return loadCaptcha(Action.SEND)
+        val number = country.number(tel) ?: return showError(
+            if (country.dialCode == Country.Mainland.dialCode) "请输入 11 位中国大陆手机号，其他地区请先切换区号"
+            else "请检查手机号和所选区号 +${country.dialCode} 是否匹配"
+        )
+        loadCaptcha(Action.SEND, number)
     }
 
-    fun loginWithSms(tel: String, cid: Int, code: String) {
+    fun loginWithSms(tel: String, country: Country, code: String) {
         if (code.isBlank()) return showError("请输入短信验证码")
         val phone = state.value.verification?.phone
         if (phone != null) {
@@ -243,12 +254,13 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
             return
         }
         val ticket = sms
-        if (ticket == null || !ticket.matches(tel, cid, SystemClock.elapsedRealtime())) {
-            phoneChanged()
+        if (ticket == null || !ticket.matches(country.number(tel), SystemClock.elapsedRealtime())) {
+            clearSms()
+            _state.update { it.copy(smsSent = false) }
             return showError("请为当前手机号重新获取验证码")
         }
         submit(Action.LOGIN) {
-            handleResult(api.loginWithSms(tel, cid, code, ticket.key))
+            handleResult(api.loginWithSms(ticket.number, code, ticket.key))
         }
     }
 
@@ -363,12 +375,7 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
     }
 }
 
-internal class SmsTicket(private val tel: String, private val cid: Int, val key: String, private val issued: Long) {
-    fun matches(number: String, country: Int, now: Long): Boolean =
-        number == tel && country == cid && key.isNotBlank() && now - issued in 0L until 300_000L
-
-    companion object {
-        fun validNumber(number: String, cid: Int) =
-            if (cid == 1) number.matches(Regex("1[0-9]{10}")) else number.matches(Regex("[0-9]{5,15}"))
-    }
+internal class SmsTicket(val number: SmsNumber, val key: String, private val issued: Long) {
+    fun matches(current: SmsNumber?, now: Long): Boolean =
+        number == current && key.isNotBlank() && now - issued in 0L until 300_000L
 }
