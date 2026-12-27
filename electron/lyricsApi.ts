@@ -1,4 +1,5 @@
 import { ipcMain, net } from 'electron'
+import rules from '../shared/lyrics/lyrics-rules.json'
 
 /**
  * 歌词服务层（OIAPI QQ Music Lyric）
@@ -7,7 +8,12 @@ import { ipcMain, net } from 'electron'
  * 接口文档：https://www.oiapi.net/doc/id/121.html
  */
 
-const OIAPI_QQ_LYRIC = 'https://www.oiapi.net/api/QQMusicLyric'
+const missingJpegDot = new RegExp(rules.missingJpegDot)
+const timeTag = new RegExp(rules.timeTag)
+
+function field(json: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((value, key) => isObject(value) ? value[key] : undefined, json)
+}
 
 export interface OiapiSong {
   name: string
@@ -50,32 +56,38 @@ export function registerLyricsApiHandlers() {
     const q = String(keyword || '').trim()
     if (!q) return []
 
-    const url = new URL(OIAPI_QQ_LYRIC)
+    const url = new URL(rules.endpoint)
     url.searchParams.set('keyword', q)
     url.searchParams.set('page', String(page))
     url.searchParams.set('limit', String(limit))
     url.searchParams.set('type', 'json')
 
     const json = await fetchJson(url.toString())
-    const data = json?.data
-    if (!Array.isArray(data)) return []
-    return data.filter((item): item is OiapiSong => isObject(item) && typeof item.name === 'string')
+    const data = rules.searchPaths.map(path => field(json, path)).find(Array.isArray) ?? []
+    return data.filter((item): item is OiapiSong => isObject(item) && typeof item.name === 'string' && item.id != null)
+      .map(item => ({
+        ...item,
+        singer: Array.isArray(item.singer) ? item.singer : [item.singer].filter(Boolean),
+        image: typeof item.image === 'string' ? item.image.replace(missingJpegDot, '$1.$2') : '',
+      }))
   })
 
   ipcMain.handle('lyrics:get', async (_event, id: string | number, format = 'lrc'): Promise<OiapiLyricData | null> => {
     const songId = String(id || '').trim()
     if (!songId) return null
 
-    const url = new URL(OIAPI_QQ_LYRIC)
+    const url = new URL(rules.endpoint)
     url.searchParams.set('id', songId)
     url.searchParams.set('format', format)
     url.searchParams.set('type', 'json')
 
     const json = await fetchJson(url.toString())
-    if (!json || json.code !== 1) return null
-    if (typeof json.data === 'string') return { content: json.data }
-    if (isObject(json.data)) return json.data as OiapiLyricData
-    if (typeof json.message === 'string' && json.message.includes('[')) return { content: json.message }
+    if (!json || (json.code != null && String(json.code) !== '1')) return null
+    for (const path of rules.lyricPaths) {
+      const content = field(json, path)
+      if (typeof content === 'string' && content.trim()) return { content }
+    }
+    if (typeof json.message === 'string' && timeTag.test(json.message)) return { content: json.message }
     return null
   })
 }
