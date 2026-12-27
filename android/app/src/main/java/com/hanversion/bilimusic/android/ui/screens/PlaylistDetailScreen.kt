@@ -34,7 +34,6 @@ import com.hanversion.bilimusic.android.data.LibraryStore
 import com.hanversion.bilimusic.android.model.Playlist
 import com.hanversion.bilimusic.android.model.Track
 import com.hanversion.bilimusic.android.player.PlayerController
-import com.hanversion.bilimusic.android.player.PlayerState
 import com.hanversion.bilimusic.android.ui.components.EmptyBox
 import com.hanversion.bilimusic.android.ui.components.TrackRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,7 +56,7 @@ class PlaylistDetailViewModel @Inject constructor(
         list.firstOrNull { it.id == id }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val playerState: StateFlow<PlayerState> = player.state
+    val playback = player.trackPlayback
 
     fun start(id: String) {
         playlistId.value = id
@@ -94,7 +93,7 @@ fun PlaylistDetailScreen(
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
 ) {
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
@@ -174,7 +173,7 @@ fun PlaylistDetailScreen(
                             }
                         },
                         onMenu = if (editing) null else ({ onTrackMenu(track) }),
-                        isPlaying = playerState.currentTrack?.id == track.id,
+                        playback = playback,
                         trailing = if (editing) {
                             {
                                 Checkbox(

@@ -1,6 +1,7 @@
 package com.hanversion.bilimusic.android.ui
 
 import android.Manifest
+import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,9 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
@@ -18,21 +23,33 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -47,15 +64,16 @@ import androidx.navigation.toRoute
 import com.hanversion.bilimusic.android.core.userMessage
 import com.hanversion.bilimusic.android.data.AuthRepository
 import com.hanversion.bilimusic.android.data.BiliApi
-import com.hanversion.bilimusic.android.data.DownloadManager
 import com.hanversion.bilimusic.android.data.LibraryStore
 import com.hanversion.bilimusic.android.model.Track
 import com.hanversion.bilimusic.android.player.PlayerController
 import com.hanversion.bilimusic.android.ui.components.AddToPlaylistSheet
 import com.hanversion.bilimusic.android.ui.components.LoginSheet
 import com.hanversion.bilimusic.android.ui.components.MiniPlayer
+import com.hanversion.bilimusic.android.ui.components.FloatingBar
 import com.hanversion.bilimusic.android.ui.components.QueueSheet
 import com.hanversion.bilimusic.android.ui.components.TrackActionSheet
+import com.hanversion.bilimusic.android.ui.components.isWideLayout
 import com.hanversion.bilimusic.android.ui.navigation.CategoriesRoute
 import com.hanversion.bilimusic.android.ui.navigation.FavoriteRoute
 import com.hanversion.bilimusic.android.ui.navigation.HomeRoute
@@ -97,7 +115,6 @@ fun BiliMusicRoot(
     player: PlayerController,
     library: LibraryStore,
     auth: AuthRepository,
-    downloads: DownloadManager,
     api: BiliApi,
 ) {
     val navController = rememberNavController()
@@ -133,121 +150,158 @@ fun BiliMusicRoot(
         player.toast.collect { snackbarHostState.showSnackbar(it) }
     }
 
-    BackHandler(enabled = nowPlayingOpen) { nowPlayingOpen = false }
-
     val isTopLevel = destination == null || topLevelTabs.any { destination.hasRoute(it.route::class) }
 
     val openUser: (Long, String) -> Unit = { mid, name -> navController.navigate(UserRoute(mid, name)) }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (isTopLevel) {
-                Column {
-                    MiniPlayer(
-                        state = playerState,
-                        onOpen = { nowPlayingOpen = true },
-                        onPlayPause = player::togglePlay,
-                        onNext = player::next,
-                        onQueue = { queueOpen = true },
-                    )
-                    NavigationBar {
-                        topLevelTabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = destination?.hasRoute(tab.route::class) == true,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
+    val currentTab = topLevelTabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }
+    val selectTab = { index: Int ->
+        navController.navigate(topLevelTabs[index].route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    val view = LocalView.current
+    val lightBars = !nowPlayingOpen && MaterialTheme.colorScheme.background.luminance() > 0.5f
+    SideEffect {
+        (view.context as? Activity)?.window?.let { window ->
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = lightBars
+            controller.isAppearanceLightNavigationBars = lightBars
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val rail = isTopLevel && isWideLayout
+        val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val hidden = if (nowPlayingOpen) Modifier.clearAndSetSemantics {} else Modifier
+        Scaffold(
+            modifier = hidden,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                if (!keyboardVisible && ((isTopLevel && !rail) || playerState.currentTrack != null)) {
+                    Column(
+                        Modifier.fillMaxWidth().windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                        ).padding(start = 16.dp, end = 16.dp, bottom = 6.dp, top = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        MiniPlayer(
+                            state = playerState,
+                            onOpen = { nowPlayingOpen = true },
+                            onPlayPause = player::togglePlay,
+                            onNext = player::next,
+                            onQueue = { queueOpen = true },
+                            modifier = Modifier.widthIn(max = 560.dp),
+                        )
+                        if (isTopLevel && !rail) {
+                            FloatingBar(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+                                Row(Modifier.padding(4.dp).selectableGroup()) {
+                                    topLevelTabs.forEachIndexed { index, tab ->
+                                        TabItem(tab, currentTab == index, { selectTab(index) }, Modifier.weight(1f))
                                     }
-                                },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) },
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                if (rail) {
+                    Column(
+                        Modifier.width(84.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                            .padding(8.dp).selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    ) {
+                        topLevelTabs.forEachIndexed { index, tab ->
+                            TabItem(tab, currentTab == index, { selectTab(index) }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = HomeRoute,
+                        modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize(),
+                    ) {
+                        composable<HomeRoute> {
+                            HomeScreen(
+                                onOpenSearch = { navController.navigate(SearchRoute()) },
+                                onTrackMenu = { actionTrack = it },
+                            )
+                        }
+                        composable<PodcastsRoute> {
+                            PodcastsScreen(
+                                onTrackMenu = { actionTrack = it },
+                                onOpenUser = openUser,
+                                onOpenLogin = { loginOpen = true },
+                            )
+                        }
+                        composable<LibraryRoute> {
+                            LibraryScreen(
+                                onTrackMenu = { actionTrack = it },
+                                onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                                onOpenFavorite = { mediaId, title -> navController.navigate(FavoriteRoute(mediaId, title)) },
+                                onOpenLogin = { loginOpen = true },
+                                onOpenSettings = { selectTab(topLevelTabs.indexOfFirst { it.route == SettingsRoute }) },
+                            )
+                        }
+                        composable<CategoriesRoute> {
+                            CategoriesScreen(onSearch = { navController.navigate(SearchRoute(query = it)) })
+                        }
+                        composable<SettingsRoute> {
+                            SettingsScreen(
+                                onOpenLogin = { loginOpen = true },
+                                onMessage = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+                            )
+                        }
+                        composable<SearchRoute> { entry ->
+                            val route = entry.toRoute<SearchRoute>()
+                            SearchScreen(
+                                initialQuery = route.query,
+                                initialType = SearchType.from(route.type),
+                                onBack = { navController.popBackStack() },
+                                onTrackMenu = { actionTrack = it },
+                                onOpenUser = openUser,
+                            )
+                        }
+                        composable<UserRoute> { entry ->
+                            val route = entry.toRoute<UserRoute>()
+                            UserSpaceScreen(
+                                mid = route.mid,
+                                name = route.name,
+                                onBack = { navController.popBackStack() },
+                                onTrackMenu = { actionTrack = it },
+                            )
+                        }
+                        composable<PlaylistRoute> { entry ->
+                            val route = entry.toRoute<PlaylistRoute>()
+                            PlaylistDetailScreen(
+                                playlistId = route.id,
+                                onBack = { navController.popBackStack() },
+                                onTrackMenu = { actionTrack = it },
+                            )
+                        }
+                        composable<FavoriteRoute> { entry ->
+                            val route = entry.toRoute<FavoriteRoute>()
+                            FavoriteFolderScreen(
+                                mediaId = route.mediaId,
+                                title = route.title,
+                                onBack = { navController.popBackStack() },
+                                onTrackMenu = { actionTrack = it },
                             )
                         }
                     }
                 }
             }
-        },
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = HomeRoute,
-            modifier = Modifier.padding(padding),
-        ) {
-            composable<HomeRoute> {
-                HomeScreen(
-                    onOpenSearch = { navController.navigate(SearchRoute()) },
-                    onTrackMenu = { actionTrack = it },
-                    onOpenUser = openUser,
-                )
-            }
-            composable<PodcastsRoute> {
-                PodcastsScreen(
-                    onTrackMenu = { actionTrack = it },
-                    onOpenUser = openUser,
-                    onOpenLogin = { loginOpen = true },
-                )
-            }
-            composable<LibraryRoute> {
-                LibraryScreen(
-                    onTrackMenu = { actionTrack = it },
-                    onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
-                    onOpenFavorite = { mediaId, title -> navController.navigate(FavoriteRoute(mediaId, title)) },
-                    onOpenLogin = { loginOpen = true },
-                )
-            }
-            composable<CategoriesRoute> {
-                CategoriesScreen(onSearch = { navController.navigate(SearchRoute(query = it)) })
-            }
-            composable<SettingsRoute> {
-                SettingsScreen(
-                    onOpenLogin = { loginOpen = true },
-                    onMessage = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
-                )
-            }
-            composable<SearchRoute> { entry ->
-                val route = entry.toRoute<SearchRoute>()
-                SearchScreen(
-                    initialQuery = route.query,
-                    initialType = SearchType.from(route.type),
-                    onBack = { navController.popBackStack() },
-                    onTrackMenu = { actionTrack = it },
-                    onOpenUser = openUser,
-                )
-            }
-            composable<UserRoute> { entry ->
-                val route = entry.toRoute<UserRoute>()
-                UserSpaceScreen(
-                    mid = route.mid,
-                    name = route.name,
-                    onBack = { navController.popBackStack() },
-                    onTrackMenu = { actionTrack = it },
-                )
-            }
-            composable<PlaylistRoute> { entry ->
-                val route = entry.toRoute<PlaylistRoute>()
-                PlaylistDetailScreen(
-                    playlistId = route.id,
-                    onBack = { navController.popBackStack() },
-                    onTrackMenu = { actionTrack = it },
-                )
-            }
-            composable<FavoriteRoute> { entry ->
-                val route = entry.toRoute<FavoriteRoute>()
-                FavoriteFolderScreen(
-                    mediaId = route.mediaId,
-                    title = route.title,
-                    onBack = { navController.popBackStack() },
-                    onTrackMenu = { actionTrack = it },
-                )
-            }
         }
     }
 
+    BackHandler(enabled = nowPlayingOpen) { nowPlayingOpen = false }
     // ---- 叠加层 ----
 
     AnimatedVisibility(
@@ -261,6 +315,10 @@ fun BiliMusicRoot(
             onTrackMenu = { actionTrack = it },
             modifier = Modifier.fillMaxSize(),
         )
+    }
+
+    Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        SnackbarHost(snackbarHostState)
     }
 
     if (queueOpen) {
@@ -283,16 +341,12 @@ fun BiliMusicRoot(
             onAddToQueue = { player.addToQueue(track) },
             onAddToPlaylist = { addToPlaylistTrack = track },
             onToggleLike = { player.toggleLike(track) },
-            onDownload = {
-                if (downloads.isDownloaded(track)) {
-                    player.showToast("这首歌已在本地下载")
-                } else {
-                    downloads.download(track)
-                    player.showToast("已开始下载")
-                }
-            },
+            onDownload = { player.download(track) },
             onOpenArtist = if (track.artist.isNotEmpty()) {
-                { navController.navigate(SearchRoute(query = track.artist, type = SearchType.USER.value)) }
+                {
+                    nowPlayingOpen = false
+                    navController.navigate(SearchRoute(query = track.artist, type = SearchType.USER.value))
+                }
             } else {
                 null
             },
@@ -336,6 +390,30 @@ fun BiliMusicRoot(
                 loginOpen = false
                 scope.launch { snackbarHostState.showSnackbar("登录成功") }
             },
+        )
+    }
+}
+
+@Composable
+private fun TabItem(tab: TopLevelTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (selected) colors.primary else colors.onSurface
+    Column(
+        modifier.clip(CircleShape)
+            .background(if (selected) colors.surfaceVariant else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 52.dp).padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
+        Text(
+            tab.label,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            maxLines = 1,
+            color = tint,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         )
     }
 }

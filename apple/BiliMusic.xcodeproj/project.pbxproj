@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		55509EBD221304023AF0B9F9 /* music-categories.json in Resources */ = {isa = PBXBuildFile; fileRef = 9382BF806752ADE365351E04 /* music-categories.json */; };
+		93A54BC34DC183A657B9E52F /* music-categories.json in Resources */ = {isa = PBXBuildFile; fileRef = 9382BF806752ADE365351E04 /* music-categories.json */; };
+		3A8A403F7DFA1E8F4EDD6A61 /* lyrics-rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 48DAAAC78EF4A12018883E04 /* lyrics-rules.json */; };
+		65B6A4A5C41D0469CF9550FE /* lyrics-rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 48DAAAC78EF4A12018883E04 /* lyrics-rules.json */; };
 		028B078ED8BEC6BCB2ACF61B /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB44D2636486C26470243C1 /* LibraryViews.swift */; };
 		03AEB9F7DBE842B41D906F92 /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095FFEF01AAC72BC1A59B41F /* AudioEngine.swift */; };
 		07581E9EE9385ADD83689F09 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 401EC448CDE5B84722C6C0AB /* LibraryStore.swift */; };
@@ -83,6 +87,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		9382BF806752ADE365351E04 /* music-categories.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../shared/catalog/music-categories.json"; sourceTree = SOURCE_ROOT; };
+		48DAAAC78EF4A12018883E04 /* lyrics-rules.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../shared/lyrics/lyrics-rules.json"; sourceTree = SOURCE_ROOT; };
 		095FFEF01AAC72BC1A59B41F /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		15A72CDD7424C4166301D183 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2335B728CF3A8933D05E1744 /* RecommendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecommendView.swift; sourceTree = "<group>"; };
@@ -184,6 +190,8 @@
 			isa = PBXGroup;
 			children = (
 				15A72CDD7424C4166301D183 /* Assets.xcassets */,
+				48DAAAC78EF4A12018883E04 /* lyrics-rules.json */,
+				9382BF806752ADE365351E04 /* music-categories.json */,
 				EA36B25D312BBD4F2803FA91 /* Info-iOS.plist */,
 				72531FBA5B3F5A0ED4D9A0CA /* Info-macOS.plist */,
 			);
@@ -389,6 +397,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				DFA52DFB3CAC0E4C87AA4AF6 /* Assets.xcassets in Resources */,
+				3A8A403F7DFA1E8F4EDD6A61 /* lyrics-rules.json in Resources */,
+				55509EBD221304023AF0B9F9 /* music-categories.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -397,6 +407,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				AE3C41EC024641703FBADFB0 /* Assets.xcassets in Resources */,
+				65B6A4A5C41D0469CF9550FE /* lyrics-rules.json in Resources */,
+				93A54BC34DC183A657B9E52F /* music-categories.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.sp
 import com.hanversion.bilimusic.android.model.ThemeMode
 
 /** B 站粉作为主色，背景保持 Apple Music 式的安静与透亮。 */
-private val BiliPink = Color(0xFFFB7299)
-private val BiliPinkDark = Color(0xFFFFB1C5)
+internal val BiliPink = Color(0xFFFB7299)
+private val BiliPinkDark = Color(0xFFFF89AB)
 
 private val LightColors = lightColorScheme(
     primary = BiliPink,
@@ -26,14 +26,16 @@ private val LightColors = lightColorScheme(
     secondaryContainer = Color(0xFFFFD8EC),
     onSecondaryContainer = Color(0xFF2B1222),
     tertiary = Color(0xFF7C5635),
-    background = Color(0xFFFBF8F9),
-    onBackground = Color(0xFF1F1A1C),
-    surface = Color(0xFFFBF8F9),
-    onSurface = Color(0xFF1F1A1C),
-    surfaceVariant = Color(0xFFF2DDE3),
-    onSurfaceVariant = Color(0xFF514347),
-    outline = Color(0xFF837377),
-    outlineVariant = Color(0xFFD5C2C6),
+    background = Color.White,
+    onBackground = Color(0xFF151518),
+    surface = Color.White,
+    onSurface = Color(0xFF151518),
+    surfaceVariant = Color(0xFFF0F0F4),
+    onSurfaceVariant = Color(0xFF6E6E78),
+    surfaceContainer = Color(0xFFF5F5F8),
+    surfaceContainerLow = Color(0xFFF8F8FB),
+    outline = Color(0xFF8C8C95),
+    outlineVariant = Color(0xFFDCDCE1),
     error = Color(0xFFBA1A1A),
 )
 
@@ -47,12 +49,14 @@ private val DarkColors = darkColorScheme(
     secondaryContainer = Color(0xFF5A3D4F),
     onSecondaryContainer = Color(0xFFFFD8EC),
     tertiary = Color(0xFFEFBD94),
-    background = Color(0xFF141113),
-    onBackground = Color(0xFFE9E0E2),
-    surface = Color(0xFF141113),
-    onSurface = Color(0xFFE9E0E2),
-    surfaceVariant = Color(0xFF514347),
-    onSurfaceVariant = Color(0xFFD5C2C6),
+    background = Color(0xFF0A0A0E),
+    onBackground = Color(0xFFF6F6FA),
+    surface = Color(0xFF0A0A0E),
+    onSurface = Color(0xFFF6F6FA),
+    surfaceVariant = Color(0xFF28282E),
+    onSurfaceVariant = Color(0xFFA9A9B2),
+    surfaceContainer = Color(0xFF202026),
+    surfaceContainerLow = Color(0xFF19191E),
     outline = Color(0xFF9E8C90),
     outlineVariant = Color(0xFF514347),
     error = Color(0xFFFFB4AB),

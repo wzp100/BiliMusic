@@ -25,6 +25,7 @@ val tagVersion = Regex("^v(\\d+)\\.(\\d+)\\.(\\d+)$").find(System.getenv("GITHUB
 android {
     namespace = "com.hanversion.bilimusic.android"
     compileSdk = 36
+    sourceSets["main"].resources.srcDirs("../../shared/lyrics", "../../shared/catalog")
 
     defaultConfig {
         applicationId = "com.hanversion.bilimusic.android"

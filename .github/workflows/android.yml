@@ -2,13 +2,14 @@ name: Android
 
 on:
   push:
-    # 标签推送不评估 paths，所以 v* 标签一定会构建；分支推送只在改动安卓工程时构建。
     paths:
       - 'android/**'
+      - 'shared/**'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'android/**'
+      - 'shared/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -59,8 +60,8 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > keystore/bilimusic-release.jks
           echo "KEYSTORE_FILE=keystore/bilimusic-release.jks" >> "$GITHUB_ENV"
 
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+      - name: Run unit tests and lint, compile device tests
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebugAndroidTest
 
       - name: Build signed release
         if: env.KEYSTORE_BASE64 != '' && github.event_name != 'pull_request'

@@ -29,9 +29,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -47,6 +50,8 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+data class TrackPlayback(val trackId: String?, val isPlaying: Boolean)
+
 data class PlayerState(
     val currentTrack: Track? = null,
     val queue: List<Track> = emptyList(),
@@ -59,7 +64,12 @@ data class PlayerState(
     val isShuffled: Boolean = false,
     val error: String? = null,
     val isConnected: Boolean = false,
-)
+    val volume: Float = 1f,
+) {
+    val trackPlayback get() = TrackPlayback(currentTrack?.id, isPlaying)
+    val knownDurationMs: Long
+        get() = durationMs.takeIf { it > 0 } ?: ((currentTrack?.duration ?: 0.0) * 1000).toLong().coerceAtLeast(0)
+}
 
 /**
  * 播放状态机：队列、随机、循环、收藏、音源回写与持久化。
@@ -85,6 +95,7 @@ class PlayerController @Inject constructor(
         encodeDefaults = true
     }
     private val stateFile = File(context.filesDir, "player_state.json")
+    private val stateWrites = Dispatchers.IO.limitedParallelism(1)
 
     private var controller: MediaController? = null
     private var connecting: Deferred<MediaController>? = null
@@ -93,15 +104,26 @@ class PlayerController @Inject constructor(
 
     private val _state = MutableStateFlow(restore())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+    val trackPlayback = state.map { it.trackPlayback }
+        .stateIn(scope, SharingStarted.Eagerly, state.value.trackPlayback)
 
     private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val toast: SharedFlow<String> = _toast.asSharedFlow()
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            val index = controller?.currentMediaItemIndex ?: return
+            val c = controller ?: return
+            val index = c.currentMediaItemIndex
             val track = _state.value.queue.getOrNull(index) ?: return
-            _state.update { it.copy(currentIndex = index, currentTrack = track, error = null) }
+            _state.update {
+                it.copy(
+                    currentIndex = index,
+                    currentTrack = track,
+                    progressMs = c.currentPosition.coerceAtLeast(0),
+                    durationMs = c.duration.coerceAtLeast(0),
+                    error = null,
+                )
+            }
             library.addRecentTrack(track)
             persist()
         }
@@ -109,6 +131,10 @@ class PlayerController @Inject constructor(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.update { it.copy(isPlaying = isPlaying) }
             persist()
+        }
+
+        override fun onVolumeChanged(volume: Float) {
+            _state.update { it.copy(volume = volume) }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -172,8 +198,13 @@ class PlayerController @Inject constructor(
                 listOf(track)
             }
             if (tracks.size > 1) {
-                val index = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-                playAll(tracks, index)
+                val page = track.pageNumber
+                val index = tracks.indexOfFirst { if (page != null) it.pageNumber == page else it.id == track.id }
+                if (page != null && index < 0) {
+                    showToast("找不到对应分集")
+                    return@launch
+                }
+                playAll(tracks, index.coerceAtLeast(0))
             } else {
                 playNow(track)
             }
@@ -194,9 +225,7 @@ class PlayerController @Inject constructor(
             c.setMediaItems(tracks.map(::toMediaItem), index, 0L)
             c.repeatMode = _state.value.repeatMode.toPlayerValue()
             c.shuffleModeEnabled = _state.value.isShuffled
-            c.prepare()
-            c.play()
-            afterStart(c, tracks[index])
+            prepareSelection(c, tracks[index])
         }
     }
 
@@ -214,10 +243,8 @@ class PlayerController @Inject constructor(
                 c.addMediaItem(index, toMediaItem(track))
             }
             c.seekTo(index, 0L)
-            c.prepare()
-            c.play()
             _state.update { it.copy(currentIndex = index, currentTrack = queue[index], error = null) }
-            afterStart(c, queue[index])
+            prepareSelection(c, queue[index])
         }
     }
 
@@ -228,10 +255,8 @@ class PlayerController @Inject constructor(
             val queue = _state.value.queue
             if (index !in queue.indices) return@launch
             c.seekTo(index, 0L)
-            c.prepare()
-            c.play()
             _state.update { it.copy(currentIndex = index, currentTrack = queue[index], error = null) }
-            afterStart(c, queue[index])
+            prepareSelection(c, queue[index])
         }
     }
 
@@ -322,10 +347,8 @@ class PlayerController @Inject constructor(
                     val index = _state.value.currentIndex.coerceIn(0, queue.lastIndex)
                     _state.update { it.copy(queue = queue) }
                     c.seekTo(index, 0L)
-                    c.prepare()
-                    c.play()
                     _state.update { it.copy(currentIndex = index, currentTrack = queue[index], error = null) }
-                    afterStart(c, queue[index])
+                    prepareSelection(c, queue[index])
                 }
                 else -> {
                     val index = queue.indexOfFirst { it.id == currentId }
@@ -413,12 +436,18 @@ class PlayerController @Inject constructor(
     }
 
     fun seekTo(positionMs: Long) {
-        scope.launch {
-            val c = controller?.takeIf { it.isConnected } ?: return@launch
-            c.seekTo(positionMs.coerceAtLeast(0))
-            _state.update { it.copy(progressMs = positionMs.coerceAtLeast(0)) }
-            persist()
-        }
+        val current = _state.value
+        if (current.currentTrack == null) return
+        val position = positionMs.coerceIn(0L, current.knownDurationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        controller?.takeIf { it.isConnected }?.seekTo(position)
+        _state.update { it.copy(progressMs = position) }
+        persist()
+    }
+
+    fun setVolume(value: Float) {
+        val volume = value.coerceIn(0f, 1f)
+        _state.update { it.copy(volume = volume) }
+        controller?.takeIf { it.isConnected }?.volume = volume
     }
 
     fun setRepeatMode(mode: RepeatMode) {
@@ -458,8 +487,7 @@ class PlayerController @Inject constructor(
         _state.value.currentTrack?.let(::toggleLike)
     }
 
-    fun downloadCurrent() {
-        val track = _state.value.currentTrack ?: return
+    fun download(track: Track) {
         if (downloads.isDownloaded(track)) {
             showToast("这首歌已在本地下载")
         } else {
@@ -514,6 +542,7 @@ class PlayerController @Inject constructor(
     private fun attach(mediaController: MediaController) {
         controller = mediaController
         mediaController.addListener(listener)
+        mediaController.volume = _state.value.volume
         _state.update { it.copy(isConnected = true) }
     }
 
@@ -529,9 +558,9 @@ class PlayerController @Inject constructor(
         c.shuffleModeEnabled = current.isShuffled
     }
 
-    private fun afterStart(c: MediaController, track: Track) {
-        // 自动播放设置关闭时不自动开始，但仍载入曲目。
-        if (!library.settings().autoPlay && c.isPlaying) c.pause()
+    private fun prepareSelection(c: MediaController, track: Track) {
+        c.playWhenReady = library.settings().autoPlay
+        c.prepare()
         library.addRecentTrack(track)
         persist()
     }
@@ -621,7 +650,7 @@ class PlayerController @Inject constructor(
             isShuffled = current.isShuffled,
             currentIndex = current.currentIndex,
         )
-        scope.launch(Dispatchers.IO) {
+        scope.launch(stateWrites) {
             runCatching {
                 val tmp = File(stateFile.parentFile, "${stateFile.name}.tmp")
                 tmp.writeText(json.encodeToString(snapshot))

@@ -1,28 +1,36 @@
 package com.hanversion.bilimusic.android.ui.screens
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.hanversion.bilimusic.android.core.formatCount
 import com.hanversion.bilimusic.android.core.userMessage
 import com.hanversion.bilimusic.android.data.AuthRepository
 import com.hanversion.bilimusic.android.data.BiliApi
 import com.hanversion.bilimusic.android.model.DynamicVideo
 import com.hanversion.bilimusic.android.model.Track
 import com.hanversion.bilimusic.android.player.PlayerController
-import com.hanversion.bilimusic.android.player.PlayerState
 import com.hanversion.bilimusic.android.ui.components.EmptyBox
 import com.hanversion.bilimusic.android.ui.components.ErrorBox
+import com.hanversion.bilimusic.android.ui.components.HeroTone
+import com.hanversion.bilimusic.android.ui.components.MusicHero
+import com.hanversion.bilimusic.android.ui.components.SectionHeader
 import com.hanversion.bilimusic.android.ui.components.LoadMoreFooter
 import com.hanversion.bilimusic.android.ui.components.LoadingBox
 import com.hanversion.bilimusic.android.ui.components.TrackRow
@@ -56,7 +64,7 @@ class PodcastsViewModel @Inject constructor(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    val playerState: StateFlow<PlayerState> = player.state
+    val playback = player.trackPlayback
     private var request: Job? = null
 
     init {
@@ -132,7 +140,6 @@ class PodcastsViewModel @Inject constructor(
 }
 
 /** 播客：关注 UP 主的最新视频动态。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PodcastsScreen(
     onTrackMenu: (Track) -> Unit,
@@ -142,47 +149,59 @@ fun PodcastsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("播客") },
-                actions = {
-                    androidx.compose.material3.TextButton(onClick = viewModel::refresh) { Text("刷新") }
+    LazyColumn {
+        item {
+            MusicHero(
+                eyebrow = "Following",
+                title = "播客",
+                subtitle = if (state.needsLogin) "登录后收听关注 UP 主的最新动态。" else "关注 UP 主的最新视频动态。",
+                image = state.videos.firstOrNull()?.coverUrl,
+                tone = HeroTone.Purple,
+                action = if (state.needsLogin) "登录" else "播放动态",
+                actionIcon = if (state.needsLogin) Icons.Rounded.AccountCircle else Icons.Rounded.PlayArrow,
+                onAction = when {
+                    state.loading || account.checkFailed -> null
+                    state.needsLogin -> onOpenLogin
+                    state.videos.isNotEmpty() -> viewModel::playAll
+                    else -> null
                 },
             )
-        },
-    ) { padding ->
+        }
         when {
-            state.loading -> LoadingBox(Modifier.padding(padding))
-            account.checkFailed -> ErrorBox("暂时无法确认登录状态", viewModel::refresh, Modifier.padding(padding))
-            state.needsLogin -> EmptyBox(
-                message = "登录后可以查看关注 UP 主的最新动态",
-                modifier = Modifier.padding(padding),
-                actionLabel = "登录",
-                onAction = onOpenLogin,
-            )
+            state.loading -> item { LoadingBox(Modifier.height(160.dp)) }
+            account.checkFailed -> item { ErrorBox("暂时无法确认登录状态", viewModel::refresh) }
+            state.needsLogin -> Unit
             state.error != null && state.videos.isEmpty() ->
-                ErrorBox(state.error.orEmpty(), viewModel::refresh, Modifier.padding(padding))
-            state.videos.isEmpty() -> EmptyBox("还没有关注动态", Modifier.padding(padding))
-            else -> LazyColumn(modifier = Modifier.padding(padding)) {
+                item { ErrorBox(state.error.orEmpty(), viewModel::refresh) }
+            else -> {
+                item {
+                    SectionHeader(
+                        "关注动态",
+                        icon = Icons.Rounded.Podcasts,
+                        actionLabel = "刷新",
+                        onAction = viewModel::refresh,
+                    )
+                }
+                if (state.videos.isEmpty()) item { EmptyBox("还没有关注动态") }
                 items(state.videos, key = { it.id }) { video ->
                     val track = video.toTrack()
                     TrackRow(
                         track = track,
                         onClick = { viewModel.play(track) },
                         onMenu = { onTrackMenu(track) },
-                        isPlaying = playerState.currentTrack?.id == track.id,
-                        subtitle = "${video.author} · ${com.hanversion.bilimusic.android.core.formatCount(video.playCount)}次播放",
+                        playback = playback,
+                        subtitle = "${video.author} · ${formatCount(video.playCount)}次播放",
+                        trailing = if (video.authorMid <= 0) null else ({
+                            IconButton(onClick = { onOpenUser(video.authorMid, video.author) }) {
+                                Icon(Icons.Rounded.Person, "查看 UP 主", Modifier.size(20.dp))
+                            }
+                        }),
                     )
                 }
-                item {
-                    LoadMoreFooter(
-                        loading = state.loadingMore,
-                        hasMore = state.hasMore,
-                        onLoadMore = viewModel::loadMore,
-                    )
+                if (state.videos.isNotEmpty()) item {
+                    LoadMoreFooter(state.loadingMore, state.hasMore, viewModel::loadMore)
                 }
             }
         }

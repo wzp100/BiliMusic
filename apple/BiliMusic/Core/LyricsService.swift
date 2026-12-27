@@ -35,7 +35,35 @@ struct OfficialSubtitleOption: Identifiable, Hashable, Sendable {
 actor LyricsService {
     static let shared = LyricsService()
 
-    private static let oiapi = "https://www.oiapi.net/api/QQMusicLyric"
+    private struct Rules: Decodable {
+        let endpoint: String
+        let missingJpegDot: String
+        let searchPaths: [String]
+        let lyricPaths: [String]
+        let timeTag: String
+        let metaTag: String
+        let quotedTitle: String
+        let noise: String
+        let cleanTitle: [String]
+    }
+
+    private static let rules: Rules? = {
+        guard let url = Bundle.main.url(forResource: "lyrics-rules", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Rules.self, from: data)
+    }()
+
+    private static func value<T>(in json: [String: Any], paths: [String], as type: T.Type) -> T? {
+        for path in paths {
+            let result = path.split(separator: ".").reduce(json as Any?) { value, field in
+                (value as? [String: Any])?[String(field)]
+            }
+            if let text = result as? String, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+            if let value = result as? T { return value }
+        }
+        return nil
+    }
+
     private var resultCache: [String: LyricResult?] = [:]
     private var subtitleContextCache: [String: SubtitleContext?] = [:]
     private var subtitleFileCache: [String: BiliSubtitleFile] = [:]
@@ -71,10 +99,10 @@ actor LyricsService {
 
     func searchCandidates(_ keyword: String, limit: Int = 10) async -> [LyricCandidate] {
         guard !keyword.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        guard let json = await fetchJSON(url: Self.oiapi, params: [
+        guard let rules = Self.rules, let json = await fetchJSON(url: rules.endpoint, params: [
             "keyword": keyword, "page": "1", "limit": String(limit), "type": "json",
         ]) else { return [] }
-        guard let rows = json["data"] as? [[String: Any]] else { return [] }
+        guard let rows = Self.value(in: json, paths: rules.searchPaths, as: [[String: Any]].self) else { return [] }
         return rows.compactMap { row in
             guard let name = row["name"] as? String, !name.isEmpty else { return nil }
             let id = stringValue(row["id"])
@@ -86,7 +114,9 @@ actor LyricsService {
                 artistName: singers.joined(separator: " / "),
                 albumName: stringValue(row["album"]),
                 duration: TimeInterval(Int(stringValue(row["duration"])) ?? 0),
-                image: stringValue(row["image"])
+                image: stringValue(row["image"]).replacingOccurrences(
+                    of: rules.missingJpegDot, with: "$1.$2", options: .regularExpression
+                )
             )
         }
     }
@@ -215,20 +245,12 @@ actor LyricsService {
     // MARK: - OIAPI
 
     private func fetchLyricContent(id: String) async -> String? {
-        guard let json = await fetchJSON(url: Self.oiapi, params: [
+        guard let rules = Self.rules, let json = await fetchJSON(url: rules.endpoint, params: [
             "id": id, "format": "lrc", "type": "json",
         ]) else { return nil }
 
-        if let content = json["content"] as? String, !content.isEmpty { return content }
-        if let typo = json["conteng"] as? String, !typo.isEmpty { return typo }
-        if let payload = json["data"] as? String, !payload.isEmpty { return payload }
-        if let payload = json["data"] as? [String: Any] {
-            if let content = payload["content"] as? String, !content.isEmpty { return content }
-            if let typo = payload["conteng"] as? String, !typo.isEmpty { return typo }
-            // 部分返回把歌词放在 message 里。
-            if let message = json["message"] as? String, message.contains("[") { return message }
-        }
-        if let message = json["message"] as? String, message.contains("[") { return message }
+        if let content = Self.value(in: json, paths: rules.lyricPaths, as: String.self) { return content }
+        if let message = json["message"] as? String, Self.timeTag?.matches(message) == true { return message }
         return nil
     }
 
@@ -247,16 +269,17 @@ actor LyricsService {
 
     // MARK: - LRC 解析
 
-    private static let timeTag = try! NSRegularExpression(pattern: #"\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]"#)
-    private static let metaPrefixes = ["ti:", "ar:", "al:", "by:", "offset:", "kana:", "tool:", "length:"]
+    private static let timeTag = rules.flatMap { try? NSRegularExpression(pattern: $0.timeTag) }
+    private static let metaTag = rules.flatMap { try? NSRegularExpression(pattern: $0.metaTag) }
 
     /// 同时支持一行多时间戳与 `[mm:ss.xx]` 毫秒补位。
     func parseLRC(_ lrc: String) -> [LyricLine] {
+        guard let timeTag = Self.timeTag else { return [] }
         var lines: [LyricLine] = []
-        for rawLine in lrc.split(separator: "\n", omittingEmptySubsequences: false) {
+        for rawLine in lrc.split(whereSeparator: { $0.isNewline }) {
             let line = String(rawLine)
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            let matches = Self.timeTag.matches(in: line, range: range)
+            let matches = timeTag.matches(in: line, range: range)
             guard !matches.isEmpty else { continue }
 
             var times: [TimeInterval] = []
@@ -274,10 +297,10 @@ actor LyricsService {
             }
             guard !times.isEmpty else { continue }
 
-            let text = Self.timeTag.stringByReplacingMatches(in: line, range: range, withTemplate: "")
+            let text = timeTag.stringByReplacingMatches(in: line, range: range, withTemplate: "")
                 .trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { continue }
-            guard !Self.metaPrefixes.contains(where: { text.lowercased().hasPrefix($0) }) else { continue }
+            guard Self.metaTag?.matches(text) != true else { continue }
 
             for time in times {
                 lines.append(LyricLine(time: time, text: text))
@@ -445,69 +468,22 @@ actor LyricsService {
         return "\(index):\(abs(hash))"
     }
 
-    // MARK: - 标题清洗
-    //
-    // 与 Electron 端 `src/services/lyrics.ts` 保持一致：先归一化，
-    // 去掉「发现《》」引用与噪声词，再切出短查询串。
-
-    private static let noise = try! NSRegularExpression(
-        pattern: #"(official|lyrics?|audio|video|m\/?v|hd|4k|8k|live|cover|remix|remaster|reimagined|suno|feat\.?|ft\.?|prod\.?|demo|hi-?res|ost|bgm|歌词|动态歌词|高音质|无损|纯享|完整版|官方|现场|翻唱|翻自|改编|原唱|伴奏|钢琴版|弹唱|直播|街唱|试听|修复|重制|超清|字幕|珍藏|节目|片段|合集|歌单|循环|精选|盘点|排行|榜单|小时|分钟|首|教学|讲解)"#,
-        options: [.caseInsensitive]
-    )
-    private static let cjkNoise = try! NSRegularExpression(
-        pattern: #"(官方版|官方MV|官方音频|官方|现场版|现场|完整版|纯享版|纯享|高音质|无损音质|无损|动态歌词|歌词版|超清|修复版|高清修复|重制版|中日字幕|双语字幕|字幕|试听|伴奏|钢琴版|翻唱|翻自|改编|原唱|纯音乐|直播弹唱|弹唱|街唱|男声|女声|原调|弱混|珍藏|教学|讲解|课程|合集|歌单|循环|精选|盘点|排行榜|榜单|一小时|小时|分钟|首|后台播放|附下载地址|下载地址)"#
-    )
-    private static let latinNoise = try! NSRegularExpression(
-        pattern: #"\b(official|lyrics?|audio|video|m\/?v|mv|hd|4k|8k|live|cover|remix|remaster(?:ed)?|reimagined|suno|hi-?res|ost|bgm)\b"#,
-        options: [.caseInsensitive]
-    )
-    private static let separators = try! NSRegularExpression(pattern: #"[-–—_|/\\·•～~「」『』"'`*:：，,;；]"#)
-    private static let emoji = try! NSRegularExpression(
-        pattern: #"[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2190}-\x{21FF}\x{2B00}-\x{2BFF}]"#
-    )
-    private static let cjkQuote = try! NSRegularExpression(pattern: #"[《<]([^》>]+)[》>]"#)
-    private static let leadingTrackNo = try! NSRegularExpression(
-        pattern: #"^(?:p\s*)?\d{1,4}\s*(?:[.)、．:：-]|集|首)\s*"#,
-        options: [.caseInsensitive]
-    )
+    private static let noise = rules.flatMap { try? NSRegularExpression(pattern: $0.noise) }
+    private static let cjkQuote = rules.flatMap { try? NSRegularExpression(pattern: $0.quotedTitle) }
+    private static let titleFilters = (rules?.cleanTitle ?? []).compactMap { try? NSRegularExpression(pattern: $0) }
 
     func cleanTitle(_ raw: String) -> String {
-        guard !raw.isEmpty else { return "" }
-        var text = raw.precomposedStringWithCompatibilityMapping
-        text = Self.cjkQuote.stringByReplacingMatches(
+        let text = raw.precomposedStringWithCompatibilityMapping
+        let cleaned = cleanSegment(Self.cjkQuote?.stringByReplacingMatches(
             in: text, range: text.fullRange, withTemplate: " $1 "
-        )
-        // 括号内是噪声词时整块丢弃，否则保留内容。
-        text = text.replacingOccurrences(
-            of: #"[【\[(（]([^】\])）]*)[】\])）]"#,
-            with: " $1 ",
-            options: .regularExpression
-        )
-        let cleaned = cleanSegment(text)
-        if cleaned.isEmpty {
-            return String(raw.trimmingCharacters(in: .whitespaces).prefix(40))
-        }
-        return cleaned
+        ) ?? text)
+        return cleaned.isEmpty ? String(raw.trimmingCharacters(in: .whitespaces).prefix(40)) : cleaned
     }
 
     private func cleanSegment(_ raw: String) -> String {
-        guard !raw.isEmpty else { return "" }
-        var text = raw
-        text = Self.leadingTrackNo.stringByReplacingMatches(in: text, range: text.fullRange, withTemplate: " ")
-        text = text.replacingOccurrences(of: "#[^\\s#]+", with: " ", options: .regularExpression)
-        text = Self.emoji.stringByReplacingMatches(in: text, range: text.fullRange, withTemplate: " ")
-        text = text.replacingOccurrences(of: "[!！?？.。]+", with: " ", options: .regularExpression)
-        text = Self.cjkNoise.stringByReplacingMatches(in: text, range: text.fullRange, withTemplate: " ")
-        text = Self.latinNoise.stringByReplacingMatches(in: text, range: text.fullRange, withTemplate: " ")
-        text = text.replacingOccurrences(
-            of: "\\b\\d+\\s*(?:首|小时|分钟|mins?|hours?)\\b",
-            with: " ",
-            options: [.regularExpression, .caseInsensitive]
-        )
-        text = Self.separators.stringByReplacingMatches(in: text, range: text.fullRange, withTemplate: " ")
-        return text
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
+        Self.titleFilters.reduce(raw) { text, filter in
+            filter.stringByReplacingMatches(in: text, range: text.fullRange, withTemplate: " ")
+        }.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// 生成查询候选：引用标题、片段、清洗后的整串，以及其中的关键词。
@@ -523,7 +499,7 @@ actor LyricsService {
         }
 
         let normalized = raw.precomposedStringWithCompatibilityMapping
-        let quoted = Self.cjkQuote.matches(in: normalized, range: normalized.fullRange).compactMap { match -> String? in
+        let quoted = (Self.cjkQuote?.matches(in: normalized, range: normalized.fullRange) ?? []).compactMap { match -> String? in
             guard let range = Range(match.range(at: 1), in: normalized) else { return nil }
             return cleanSegment(String(normalized[range]))
         }
@@ -533,18 +509,19 @@ actor LyricsService {
             push(cleanTitle(raw))
         }
 
-        let parts = normalized
-            .replacingOccurrences(of: #"[《<]([^》>]+)[》>]"#, with: " $1 ", options: .regularExpression)
+        let parts = (Self.cjkQuote?.stringByReplacingMatches(
+            in: normalized, range: normalized.fullRange, withTemplate: " $1 "
+        ) ?? normalized)
             .components(separatedBy: CharacterSet(charactersIn: "【】[]()（）-–—_|/\\·•～~「」『』\"'`*:：，,;；"))
         for part in parts {
             let cleaned = cleanSegment(part)
-            guard !cleaned.isEmpty, !Self.noise.matches(cleaned) else { continue }
+            guard !cleaned.isEmpty, Self.noise?.matches(cleaned) != true else { continue }
             push(cleaned)
         }
 
         push(cleanTitle(raw))
         for token in cleanTitle(raw).split(separator: " ") where token.count > 1 {
-            guard !Self.noise.matches(String(token)) else { continue }
+            guard Self.noise?.matches(String(token)) != true else { continue }
             push(String(token))
         }
 

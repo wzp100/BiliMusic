@@ -26,7 +26,6 @@ import com.hanversion.bilimusic.android.model.FavoriteFolder
 import com.hanversion.bilimusic.android.model.SearchItem
 import com.hanversion.bilimusic.android.model.Track
 import com.hanversion.bilimusic.android.player.PlayerController
-import com.hanversion.bilimusic.android.player.PlayerState
 import com.hanversion.bilimusic.android.ui.components.EmptyBox
 import com.hanversion.bilimusic.android.ui.components.ErrorBox
 import com.hanversion.bilimusic.android.ui.components.LoadMoreFooter
@@ -61,7 +60,7 @@ class UserSpaceViewModel @Inject constructor(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    val playerState: StateFlow<PlayerState> = player.state
+    val playback = player.trackPlayback
 
     private var mid: Long = 0
 
@@ -124,7 +123,7 @@ fun UserSpaceScreen(
     viewModel: UserSpaceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
 
     LaunchedEffect(mid) { viewModel.start(mid, name) }
 
@@ -157,7 +156,7 @@ fun UserSpaceScreen(
                         track = track,
                         onClick = { viewModel.play(track) },
                         onMenu = { onTrackMenu(track) },
-                        isPlaying = playerState.currentTrack?.id == track.id,
+                        playback = playback,
                     )
                 }
                 item {
@@ -192,7 +191,7 @@ class FavoriteFolderViewModel @Inject constructor(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    val playerState: StateFlow<PlayerState> = player.state
+    val playback = player.trackPlayback
 
     private var mediaId: Long = 0
 
@@ -254,7 +253,7 @@ fun FavoriteFolderScreen(
     viewModel: FavoriteFolderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
 
     LaunchedEffect(mediaId) { viewModel.start(mediaId, title) }
 
@@ -286,7 +285,7 @@ fun FavoriteFolderScreen(
                         track = track,
                         onClick = { viewModel.play(track) },
                         onMenu = { onTrackMenu(track) },
-                        isPlaying = playerState.currentTrack?.id == track.id,
+                        playback = playback,
                     )
                 }
                 item {

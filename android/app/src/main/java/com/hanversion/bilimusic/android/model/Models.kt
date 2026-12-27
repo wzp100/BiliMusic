@@ -29,10 +29,10 @@ object FlexibleStringSerializer : KSerializer<String> {
     }
 }
 
-/**
- * 统一曲目模型。对应 Electron 端 `src/types/index.ts` 与 Apple 端 `Core/Models.swift` 的 Track。
- * 字段名与同步文件保持一致，缺省值保证旧同步文件也能解析。
- */
+private val pageQuery = Regex("[?&]p=(\\d+)(?:[&#]|$)")
+private val pageSuffix = Regex("-p(\\d+)$")
+
+/** 字段名与同步文件保持一致，缺省值保证旧同步文件也能解析。 */
 @Serializable
 data class Track(
     val id: String,
@@ -52,8 +52,13 @@ data class Track(
     /** 仅用于播放与下载过程，不进入资料库或 WebDAV 同步。 */
     val audioMimeType: String? = null,
 ) {
-    /** 播放解析优先使用 bvid；只有 bvid 缺失时才回退到 id（与 Apple 端一致）。 */
-    val playableBvid: String get() = bvid.ifEmpty { id }
+    val playableBvid: String get() = bvid.ifEmpty { pageSuffix.replace(id, "") }
+    val hasVideo: Boolean get() = bvid.isNotBlank() || id.startsWith("BV", ignoreCase = true)
+    val pageNumber: Int?
+        get() = (pageQuery.find(videoUrl) ?: pageSuffix.find(id))?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+    val videoPageUrl: String
+        get() = "https://www.bilibili.com/video/$playableBvid/" + pageNumber?.let { "?p=$it" }.orEmpty()
+    val playbackKey: String get() = "$id:$playableBvid:${cid.orEmpty()}:${pageNumber ?: 0}"
 }
 
 @Serializable
@@ -182,7 +187,15 @@ data class VideoDetail(
     val videos: Int,
     val pages: List<VideoPage>,
     val view: Long,
-)
+) {
+    fun cidForPage(page: Int?): Long? {
+        if (page != null) {
+            pages.firstOrNull { it.page == page }?.let { return it.cid.takeIf { id -> id > 0 } }
+            if (page != 1) return null
+        }
+        return cid.takeIf { it > 0 } ?: pages.firstOrNull()?.cid?.takeIf { it > 0 }
+    }
+}
 
 data class AudioStream(
     val id: Int,

@@ -2,8 +2,16 @@ package com.hanversion.bilimusic.android.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,20 +20,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,6 +77,10 @@ import com.hanversion.bilimusic.android.data.WebDavConfig
 import com.hanversion.bilimusic.android.model.AppSettings
 import com.hanversion.bilimusic.android.model.AudioQuality
 import com.hanversion.bilimusic.android.model.ThemeMode
+import com.hanversion.bilimusic.android.ui.components.ConfirmClearDialog
+import com.hanversion.bilimusic.android.ui.components.PageHeading
+import com.hanversion.bilimusic.android.ui.components.SectionHeader
+import com.hanversion.bilimusic.android.ui.components.SegmentedPicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -139,7 +164,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 /** 设置：账号、外观、播放、下载、歌单导入导出与 WebDAV 同步。 */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onOpenLogin: () -> Unit,
@@ -152,7 +177,7 @@ fun SettingsScreen(
     val downloadCount by viewModel.downloadCount.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var themeDialog by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     var playQualityDialog by remember { mutableStateOf(false) }
     var downloadQualityDialog by remember { mutableStateOf(false) }
 
@@ -184,13 +209,12 @@ fun SettingsScreen(
         if (text == null) onMessage("读取文件失败") else viewModel.importPlaylists(text)
     }
 
-    if (themeDialog) {
-        ChoiceDialog(
-            title = "外观",
-            options = ThemeMode.entries.map { it to it.label },
-            selected = settings.theme,
-            onSelect = { viewModel.updateSettings { s -> s.copy(theme = it) } },
-            onDismiss = { themeDialog = false },
+    if (confirmClear) {
+        ConfirmClearDialog(
+            title = "清空本地下载？",
+            message = "将移除所有已下载的音频文件。",
+            onConfirm = viewModel::clearDownloads,
+            onDismiss = { confirmClear = false },
         )
     }
     if (playQualityDialog) {
@@ -212,266 +236,244 @@ fun SettingsScreen(
         )
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("设置") }) },
-    ) { padding ->
-        LazyColumn(modifier = Modifier.padding(padding)) {
-            item { SettingsSectionTitle("账号") }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { PageHeading("设置", eyebrow = "Preferences") }
             item {
-                ListItem(
-                    headlineContent = { Text(auth.username) },
-                    supportingContent = {
-                        Text(when {
-                            auth.loading -> "正在检查登录状态…"
-                            auth.checkFailed -> "暂时无法确认登录状态，请检查网络后重试"
-                            auth.isLoggedIn -> "已登录 Bilibili"
-                            else -> "登录后同步收藏夹、历史与关注动态"
-                        })
-                    },
-                    leadingContent = {
-                        if (auth.avatar.isNotEmpty()) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(context).data(auth.avatar).crossfade(true).build(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(44.dp).clip(CircleShape),
-                            )
-                        } else {
-                            Spacer(Modifier.size(44.dp))
-                        }
-                    },
-                    trailingContent = {
-                        when {
-                            auth.loading -> Unit
-                            auth.checkFailed -> Row {
-                                TextButton(onClick = viewModel::checkLogin) { Text("重试") }
-                                TextButton(onClick = viewModel::logout) { Text("退出") }
+                SettingsGroup("账号", Icons.Rounded.AccountCircle) {
+                    ListItem(
+                        headlineContent = { Text(auth.username) },
+                        supportingContent = {
+                            Text(when {
+                                auth.loading -> "正在检查登录状态…"
+                                auth.checkFailed -> "暂时无法确认登录状态，请检查网络后重试"
+                                auth.isLoggedIn -> "已登录 Bilibili"
+                                else -> "登录后同步收藏夹、历史与关注动态"
+                            })
+                        },
+                        leadingContent = {
+                            if (auth.avatar.isNotEmpty()) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context).data(auth.avatar).crossfade(true).build(),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(44.dp).clip(CircleShape),
+                                )
+                            } else {
+                                Icon(Icons.Rounded.AccountCircle, null, Modifier.size(40.dp))
                             }
-                            auth.isLoggedIn -> TextButton(onClick = viewModel::logout) { Text("退出") }
-                            else -> Button(onClick = onOpenLogin) { Text("登录") }
-                        }
-                    },
-                )
-            }
-
-            item { SettingsSectionTitle("外观") }
-            item {
-                ListItem(
-                    headlineContent = { Text("主题") },
-                    supportingContent = { Text(settings.theme.label) },
-                    modifier = Modifier.clickable { themeDialog = true },
-                )
-            }
-
-            item { SettingsSectionTitle("播放") }
-            item {
-                ListItem(
-                    headlineContent = { Text("播放音质") },
-                    supportingContent = { Text(settings.playQuality.label) },
-                    modifier = Modifier.clickable { playQualityDialog = true },
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text("自动播放") },
-                    supportingContent = { Text("关闭后点击曲目只载入不自动开始") },
-                    trailingContent = {
-                        Switch(
-                            checked = settings.autoPlay,
-                            onCheckedChange = { value -> viewModel.updateSettings { it.copy(autoPlay = value) } },
-                        )
-                    },
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text("显示歌词") },
-                    supportingContent = { Text("播放页默认展示歌词面板") },
-                    trailingContent = {
-                        Switch(
-                            checked = settings.showLyrics,
-                            onCheckedChange = { value -> viewModel.updateSettings { it.copy(showLyrics = value) } },
-                        )
-                    },
-                )
-            }
-
-            item { SettingsSectionTitle("下载") }
-            item {
-                ListItem(
-                    headlineContent = { Text("下载音质") },
-                    supportingContent = { Text(settings.downloadQuality.label) },
-                    modifier = Modifier.clickable { downloadQualityDialog = true },
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text("本地下载") },
-                    supportingContent = { Text("已下载 $downloadCount 首") },
-                    trailingContent = {
-                        TextButton(
-                            enabled = downloadCount > 0,
-                            onClick = viewModel::clearDownloads,
-                        ) { Text("清空") }
-                    },
-                )
-            }
-
-            item { SettingsSectionTitle("歌单") }
-            item {
-                ListItem(
-                    headlineContent = { Text("导入歌单") },
-                    supportingContent = { Text("从 JSON 文件导入本地歌单") },
-                    trailingContent = {
-                        TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) {
-                            Text("导入")
-                        }
-                    },
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text("导出歌单") },
-                    supportingContent = { Text("导出为 JSON 文件，可用于其它设备") },
-                    trailingContent = {
-                        TextButton(onClick = { exportLauncher.launch("bilimusic-playlists.json") }) {
-                            Text("导出")
-                        }
-                    },
-                )
-            }
-
-            item { SettingsSectionTitle("WebDAV 同步") }
-            item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    OutlinedTextField(
-                        value = webDavUrl,
-                        onValueChange = { webDavUrl = it },
-                        label = { Text("服务器地址") },
-                        placeholder = { Text("https://dav.example.com/dav") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        },
+                        trailingContent = {
+                            when {
+                                auth.loading -> Unit
+                                auth.checkFailed -> Row {
+                                    TextButton(onClick = viewModel::checkLogin) { Text("重试") }
+                                    TextButton(onClick = viewModel::logout) { Text("退出") }
+                                }
+                                auth.isLoggedIn -> TextButton(onClick = viewModel::logout) { Text("退出") }
+                                else -> Button(onClick = onOpenLogin) { Text("登录") }
+                            }
+                        },
                     )
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(
-                        value = webDavUser,
-                        onValueChange = { webDavUser = it },
-                        label = { Text("账号") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    )
-                    OutlinedTextField(
-                        value = webDavpassword,
-                        onValueChange = { webDavpassword = it },
-                        label = { Text("密码 / 应用密码") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    )
-                    Row(
-                        modifier = Modifier.padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = {
-                                viewModel.saveWebDav(
-                                    WebDavConfig(webDavUrl, webDavUser, webDavpassword),
-                                )
-                                webDavpassword = ""
-                            },
-                        ) { Text("保存") }
-                        OutlinedButton(
-                            onClick = {
-                                viewModel.testWebDav(
-                                    WebDavConfig(webDavUrl, webDavUser, webDavpassword),
-                                )
-                            },
-                        ) { Text("测试连接") }
-                        if (sync.isConfigured) {
-                            TextButton(onClick = viewModel::clearWebDav) { Text("清除") }
-                        }
+                }
+            }
+            item {
+                SettingsGroup("外观", Icons.Rounded.Palette) {
+                    SegmentedPicker(ThemeMode.entries.map { it.label }, settings.theme.ordinal) { index ->
+                        viewModel.updateSettings { it.copy(theme = ThemeMode.entries[index]) }
                     }
                 }
             }
             item {
-                ListItem(
-                    headlineContent = { Text("自动同步") },
-                    supportingContent = { Text("歌单或喜欢发生变化后自动双向合并") },
-                    trailingContent = {
-                        Switch(
-                            checked = settings.autoSync,
-                            onCheckedChange = { value -> viewModel.updateSettings { it.copy(autoSync = value) } },
-                        )
-                    },
-                )
-            }
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        enabled = sync.isConfigured && !sync.isSyncing,
-                        onClick = { viewModel.sync(SyncDirection.BIDIRECTIONAL) },
-                    ) { Text(if (sync.isSyncing) "同步中…" else "双向合并") }
-                    OutlinedButton(
-                        enabled = sync.isConfigured && !sync.isSyncing,
-                        onClick = { viewModel.sync(SyncDirection.UPLOAD) },
-                    ) { Text("上传") }
-                    OutlinedButton(
-                        enabled = sync.isConfigured && !sync.isSyncing,
-                        onClick = { viewModel.sync(SyncDirection.DOWNLOAD) },
-                    ) { Text("下载") }
+                SettingsGroup("播放", Icons.Rounded.PlayCircle) {
+                    ListItem(
+                        headlineContent = { Text("播放音质") },
+                        supportingContent = { Text(settings.playQuality.label) },
+                        modifier = Modifier.clickable { playQualityDialog = true },
+                    )
+                    SettingsSwitch("自动播放", "关闭后选歌只载入，点击播放才开始", settings.autoPlay) { value ->
+                        viewModel.updateSettings { it.copy(autoPlay = value) }
+                    }
+                    SettingsSwitch("显示歌词", "打开播放页时默认显示歌词", settings.showLyrics) { value ->
+                        viewModel.updateSettings { it.copy(showLyrics = value) }
+                    }
                 }
             }
             item {
-                Text(
-                    text = buildString {
-                        append(if (sync.lastSync.isEmpty()) "尚未同步" else "上次同步：${sync.lastSync}")
-                        sync.lastError?.let { append("\n错误：$it") }
-                        sync.lastMessage?.let { append("\n$it") }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+                SettingsGroup("下载", Icons.Rounded.Download) {
+                    ListItem(
+                        headlineContent = { Text("下载音质") },
+                        supportingContent = { Text(settings.downloadQuality.label) },
+                        modifier = Modifier.clickable { downloadQualityDialog = true },
+                    )
+                    ListItem(
+                        headlineContent = { Text("本地下载") },
+                        supportingContent = { Text("已下载 $downloadCount 首") },
+                        trailingContent = {
+                            TextButton(
+                                enabled = downloadCount > 0,
+                                onClick = { confirmClear = true },
+                            ) { Text("清空") }
+                        },
+                    )
+                }
             }
-
-            item { SettingsSectionTitle("关于") }
             item {
-                ListItem(
-                    headlineContent = { Text("BiliMusic Android") },
-                    supportingContent = { Text("版本 ${BuildConfig.VERSION_NAME}") },
-                )
+                SettingsGroup("歌单", Icons.Rounded.LibraryMusic) {
+                    ListItem(
+                        headlineContent = { Text("导入歌单") },
+                        supportingContent = { Text("从 JSON 文件导入本地歌单") },
+                        trailingContent = {
+                            TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) {
+                                Text("导入")
+                            }
+                        },
+                    )
+                    ListItem(
+                        headlineContent = { Text("导出歌单") },
+                        supportingContent = { Text("导出为 JSON 文件，可用于其它设备") },
+                        trailingContent = {
+                            TextButton(onClick = { exportLauncher.launch("bilimusic-playlists.json") }) {
+                                Text("导出")
+                            }
+                        },
+                    )
+                }
             }
             item {
-                Text(
-                    text = "把 Bilibili 变成一座像 Apple Music 一样顺手的音乐资料库。\n" +
-                        "音源与账号数据来自 Bilibili，歌词来自 OIAPI 与 B 站官方字幕。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                SettingsGroup("WebDAV 同步", Icons.Rounded.CloudSync) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        OutlinedTextField(
+                            value = webDavUrl,
+                            onValueChange = { webDavUrl = it },
+                            label = { Text("服务器地址") },
+                            placeholder = { Text("https://dav.example.com/dav") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = webDavUser,
+                            onValueChange = { webDavUser = it },
+                            label = { Text("账号") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                        OutlinedTextField(
+                            value = webDavpassword,
+                            onValueChange = { webDavpassword = it },
+                            label = { Text("密码 / 应用密码") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                        FlowRow(
+                            modifier = Modifier.padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    viewModel.saveWebDav(
+                                        WebDavConfig(webDavUrl, webDavUser, webDavpassword),
+                                    )
+                                    webDavpassword = ""
+                                },
+                            ) { Text("保存") }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.testWebDav(
+                                        WebDavConfig(webDavUrl, webDavUser, webDavpassword),
+                                    )
+                                },
+                            ) { Text("测试连接") }
+                            if (sync.isConfigured) {
+                                TextButton(onClick = viewModel::clearWebDav) { Text("清除") }
+                            }
+                        }
+                    }
+                    SettingsSwitch("自动同步", "歌单或喜欢发生变化后自动双向合并", settings.autoSync) { value ->
+                        viewModel.updateSettings { it.copy(autoSync = value) }
+                    }
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            enabled = sync.isConfigured && !sync.isSyncing,
+                            onClick = { viewModel.sync(SyncDirection.BIDIRECTIONAL) },
+                        ) { Text(if (sync.isSyncing) "同步中…" else "双向合并") }
+                        OutlinedButton(
+                            enabled = sync.isConfigured && !sync.isSyncing,
+                            onClick = { viewModel.sync(SyncDirection.UPLOAD) },
+                        ) { Text("上传") }
+                        OutlinedButton(
+                            enabled = sync.isConfigured && !sync.isSyncing,
+                            onClick = { viewModel.sync(SyncDirection.DOWNLOAD) },
+                        ) { Text("下载") }
+                    }
+                    Text(
+                        text = buildString {
+                            append(if (sync.lastSync.isEmpty()) "尚未同步" else "上次同步：${sync.lastSync}")
+                            sync.lastError?.let { append("\n错误：$it") }
+                            sync.lastMessage?.let { append("\n$it") }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
             }
-            item { Spacer(Modifier.padding(48.dp)) }
+            item {
+                SettingsGroup("关于", Icons.Rounded.Info) {
+                    ListItem(
+                        headlineContent = { Text("BiliMusic Android") },
+                        supportingContent = { Text("版本 ${BuildConfig.VERSION_NAME}") },
+                    )
+                    Text(
+                        text = "把 Bilibili 变成一座像 Apple Music 一样顺手的音乐资料库。\n" +
+                            "音源与账号数据来自 Bilibili，歌词来自 OIAPI 与 B 站官方字幕。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SettingsSectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
+private fun SettingsSwitch(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        headlineContent = { Text(title) },
+        supportingContent = { Text(description) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
+}
+
+@Composable
+private fun SettingsGroup(title: String, icon: ImageVector, content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            SectionHeader(title, icon = icon)
+            content()
+        }
+    }
 }
 
 @Composable
@@ -486,22 +488,19 @@ private fun <T> ChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.selectableGroup()) {
                 options.forEach { (value, label) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .selectable(selected = value == selected, role = Role.RadioButton) {
                                 onSelect(value)
                                 onDismiss()
                             }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = value == selected, onClick = {
-                            onSelect(value)
-                            onDismiss()
-                        })
+                        RadioButton(selected = value == selected, onClick = null)
                         Spacer(Modifier.width(8.dp))
                         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

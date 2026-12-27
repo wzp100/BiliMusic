@@ -2,13 +2,13 @@ package com.hanversion.bilimusic.android.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -16,7 +16,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -28,7 +27,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -50,15 +48,16 @@ import com.hanversion.bilimusic.android.data.UpUserItem
 import com.hanversion.bilimusic.android.model.SearchItem
 import com.hanversion.bilimusic.android.model.Track
 import com.hanversion.bilimusic.android.player.PlayerController
-import com.hanversion.bilimusic.android.player.PlayerState
 import com.hanversion.bilimusic.android.ui.components.EmptyBox
 import com.hanversion.bilimusic.android.ui.components.ErrorBox
 import com.hanversion.bilimusic.android.ui.components.LoadMoreFooter
 import com.hanversion.bilimusic.android.ui.components.LoadingBox
+import com.hanversion.bilimusic.android.ui.components.SegmentedPicker
 import com.hanversion.bilimusic.android.ui.components.TrackRow
 import com.hanversion.bilimusic.android.ui.navigation.SearchType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,10 +87,13 @@ class SearchViewModel @Inject constructor(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    val playerState: StateFlow<PlayerState> = player.state
+    val playback = player.trackPlayback
+    private var request: Job? = null
 
     fun setQuery(value: String) {
-        _state.update { it.copy(query = value) }
+        if (_state.value.query == value) return
+        request?.cancel()
+        _state.update { UiState(query = value, type = it.type) }
     }
 
     fun setType(type: SearchType) {
@@ -103,8 +105,9 @@ class SearchViewModel @Inject constructor(
     fun search() {
         val keyword = _state.value.query.trim()
         if (keyword.isEmpty()) return
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, submitted = true, page = 1) }
+        request?.cancel()
+        request = viewModelScope.launch {
+            _state.update { it.copy(loading = true, loadingMore = false, error = null, submitted = true, page = 1) }
             try {
                 loadPage(1, reset = true)
             } catch (error: Exception) {
@@ -117,7 +120,7 @@ class SearchViewModel @Inject constructor(
     fun loadMore() {
         val current = _state.value
         if (current.loading || current.loadingMore || current.page >= current.totalPages) return
-        viewModelScope.launch {
+        request = viewModelScope.launch {
             _state.update { it.copy(loadingMore = true) }
             try {
                 loadPage(current.page + 1, reset = false)
@@ -180,7 +183,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(initialQuery, initialType) {
@@ -210,6 +213,7 @@ fun SearchScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(16.dp),
                 placeholder = { Text("搜索音乐、视频或 UP 主") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
@@ -228,18 +232,8 @@ fun SearchScreen(
                     },
                 ),
             )
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SearchType.entries.forEach { type ->
-                    FilterChip(
-                        selected = state.type == type,
-                        onClick = { viewModel.setType(type) },
-                        label = { Text(type.label) },
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                }
+            SegmentedPicker(SearchType.entries.map { it.label }, state.type.ordinal) {
+                viewModel.setType(SearchType.entries[it])
             }
 
             when {
@@ -256,7 +250,7 @@ fun SearchScreen(
                             track = track,
                             onClick = { viewModel.play(track) },
                             onMenu = { onTrackMenu(track) },
-                            isPlaying = playerState.currentTrack?.id == track.id,
+                            playback = playback,
                         )
                     }
                     item {

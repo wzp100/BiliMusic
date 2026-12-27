@@ -46,27 +46,21 @@ class TrackResolver @Inject constructor(
         if (!direct.isNullOrEmpty() && !direct.startsWith(SCHEME)) return direct.toUri()
 
         val quality = library.settings().playQuality
-        val key = "${track.id}|${quality.name}"
+        val key = "${track.playbackKey}|${quality.name}"
         cache[key]?.let { entry ->
             if (System.currentTimeMillis() - entry.savedAt < TTL) return entry.source.audioUrl.toUri()
             cache.remove(key)
         }
 
-        val source = api.extractAudio(
-            trackId = track.id,
-            bvid = track.playableBvid,
-            aid = track.aid,
-            cid = track.cid,
-            quality = quality,
-        )
+        val source = api.extractAudio(track, quality)
         cache[key] = CacheEntry(source, System.currentTimeMillis())
         _resolved.tryEmit(source)
         return source.audioUrl.toUri()
     }
 
-    fun peekCached(trackId: String): TrackSource? {
+    fun peekCached(track: Track): TrackSource? {
         val quality = library.settings().playQuality
-        val entry = cache["$trackId|${quality.name}"] ?: return null
+        val entry = cache["${track.playbackKey}|${quality.name}"] ?: return null
         return entry.source.takeIf { System.currentTimeMillis() - entry.savedAt < TTL }
     }
 
@@ -78,12 +72,14 @@ class TrackResolver @Inject constructor(
         .appendQueryParameter("bvid", track.bvid)
         .appendQueryParameter("aid", track.aid.orEmpty())
         .appendQueryParameter("cid", track.cid.orEmpty())
+        .appendQueryParameter("video", track.videoUrl)
         .appendQueryParameter("url", track.audioUrl.orEmpty())
         .build()
 
     private fun trackFrom(uri: Uri): Track = Track(
         id = uri.getQueryParameter("id").orEmpty(),
         bvid = uri.getQueryParameter("bvid").orEmpty(),
+        videoUrl = uri.getQueryParameter("video").orEmpty(),
         aid = uri.getQueryParameter("aid")?.takeIf { it.isNotEmpty() },
         cid = uri.getQueryParameter("cid")?.takeIf { it.isNotEmpty() },
         audioUrl = uri.getQueryParameter("url")?.takeIf { it.isNotEmpty() },

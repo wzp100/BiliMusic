@@ -31,6 +31,10 @@ targets:
         excludes:
           - "Platform/iOS"
           - "Resources/Info-iOS.plist"
+      - path: ../shared/lyrics/lyrics-rules.json
+        buildPhase: resources
+      - path: ../shared/catalog/music-categories.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: BiliMusic
@@ -52,6 +56,10 @@ targets:
         excludes:
           - "Platform/macOS"
           - "Resources/Info-macOS.plist"
+      - path: ../shared/lyrics/lyrics-rules.json
+        buildPhase: resources
+      - path: ../shared/catalog/music-categories.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: BiliMusic

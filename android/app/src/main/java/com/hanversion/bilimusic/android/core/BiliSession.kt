@@ -20,6 +20,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -149,8 +150,7 @@ class BiliSession internal constructor(
             .header("Accept", "text/html,application/xhtml+xml")
             .apply { referer?.let { header("Referer", it) } }
             .build()
-        val response = execute(request)
-        response.use {
+        execute(request) {
             if (it.code !in 200..299) throw BiliError.Transport("HTTP ${it.code}")
             it.body?.string() ?: ""
         }
@@ -178,8 +178,7 @@ class BiliSession internal constructor(
                 csrfToken()?.let { header("X-Csrf-Token", it) }
             }
             .build()
-        val response = execute(request)
-        response.use {
+        execute(request) {
             val text = it.body?.string() ?: ""
             runCatching { Json.parseToJsonElement(text).asObject() }.getOrNull()
                 ?: throw BiliError.Decode("登录服务响应异常（HTTP ${it.code}），请稍后重试")
@@ -197,15 +196,14 @@ class BiliSession internal constructor(
             .toString()
     }
 
-    private fun execute(request: Request): okhttp3.Response = try {
-        client.newCall(request).execute()
+    private suspend fun <T> execute(request: Request, read: (Response) -> T): T = try {
+        client.newCall(request).readResponse(read)
     } catch (error: IOException) {
         throw BiliError.Transport(error.message ?: error::class.java.simpleName)
     }
 
-    private fun perform(request: Request, path: String, allowNonZeroCode: Boolean): JsonElement {
-        val response = execute(request)
-        response.use {
+    private suspend fun perform(request: Request, path: String, allowNonZeroCode: Boolean): JsonElement =
+        execute(request) {
             val text = it.body?.string() ?: ""
             val json = runCatching { Json.parseToJsonElement(text) }.getOrNull()
             val obj = json as? JsonObject ?: throw BiliError.Decode("服务响应异常（HTTP ${it.code}）")
@@ -213,17 +211,15 @@ class BiliSession internal constructor(
             if (code != 0 && !allowNonZeroCode) {
                 throw BiliError.Api(code, obj["message"].string().ifEmpty { "未知错误" }, path)
             }
-            return obj["data"] ?: obj
+            obj["data"] ?: obj
         }
-    }
 
     /** 不校验 code 的原始 JSON（nav 未登录时返回 -101，但 wbi_img 依然有效）。 */
-    private fun rawJson(path: String): JsonObject {
+    private suspend fun rawJson(path: String): JsonObject {
         val request = Request.Builder().url(buildUrl(API, path, emptyMap())).build()
-        val response = execute(request)
-        response.use {
+        return execute(request) {
             val text = it.body?.string() ?: ""
-            return runCatching { Json.parseToJsonElement(text).asObject() }.getOrNull() ?: JsonObject(emptyMap())
+            runCatching { Json.parseToJsonElement(text).asObject() }.getOrNull() ?: JsonObject(emptyMap())
         }
     }
 
@@ -245,14 +241,14 @@ class BiliSession internal constructor(
             }
         }
         if (!shouldBootstrap) return
-        runCatching {
-            withContext(Dispatchers.IO) {
-                val request = Request.Builder()
-                    .url("https://www.bilibili.com/")
-                    .header("Accept", "text/html,application/xhtml+xml")
-                    .build()
-                client.newCall(request).execute().use { it.body?.string() }
-            }
+        val request = Request.Builder()
+            .url("https://www.bilibili.com/")
+            .header("Accept", "text/html,application/xhtml+xml")
+            .build()
+        try {
+            client.newCall(request).readResponse { it.body?.string() }
+        } catch (_: IOException) {
+            return
         }
     }
 

@@ -8,7 +8,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import com.hanversion.bilimusic.android.data.AuthRepository
 import com.hanversion.bilimusic.android.data.BiliApi
-import com.hanversion.bilimusic.android.data.DownloadManager
 import com.hanversion.bilimusic.android.data.LibraryStore
 import com.hanversion.bilimusic.android.player.PlayerController
 import com.hanversion.bilimusic.android.ui.BiliMusicRoot
@@ -29,9 +28,6 @@ class MainActivity : ComponentActivity() {
     lateinit var auth: AuthRepository
 
     @Inject
-    lateinit var downloads: DownloadManager
-
-    @Inject
     lateinit var api: BiliApi
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +40,6 @@ class MainActivity : ComponentActivity() {
                     player = player,
                     library = library,
                     auth = auth,
-                    downloads = downloads,
                     api = api,
                 )
             }

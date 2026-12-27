@@ -164,13 +164,7 @@ class DownloadManager @Inject constructor(
     private suspend fun performDownload(track: Track) {
         var resolved = track.copy(audioMimeType = null)
         try {
-            val source = api.extractAudio(
-                trackId = track.id,
-                bvid = track.playableBvid,
-                aid = track.aid,
-                cid = track.cid,
-                quality = library.settings().downloadQuality,
-            )
+            val source = api.extractAudio(track, library.settings().downloadQuality)
             resolved = resolved.copy(
                 audioUrl = source.audioUrl,
                 audioMimeType = source.audioMimeType,

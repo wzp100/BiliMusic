@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
@@ -22,9 +27,6 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,13 +123,13 @@ fun TrackActionSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.padding(bottom = 28.dp)) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             SheetHeader(track)
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SheetActionItem(Icons.Rounded.PlayArrow, "播放") { onPlay(); onDismiss() }
-            SheetActionItem(Icons.Rounded.PlaylistPlay, "下一首播放") { onPlayNext(); onDismiss() }
-            SheetActionItem(Icons.Rounded.QueueMusic, "加入播放队列") { onAddToQueue(); onDismiss() }
-            SheetActionItem(Icons.Rounded.PlaylistAdd, "添加到歌单") { onAddToPlaylist(); onDismiss() }
+            SheetActionItem(Icons.AutoMirrored.Rounded.PlaylistPlay, "下一首播放") { onPlayNext(); onDismiss() }
+            SheetActionItem(Icons.AutoMirrored.Rounded.QueueMusic, "加入播放队列") { onAddToQueue(); onDismiss() }
+            SheetActionItem(Icons.AutoMirrored.Rounded.PlaylistAdd, "添加到歌单") { onAddToPlaylist(); onDismiss() }
             SheetActionItem(
                 icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 label = if (isFavorite) "取消喜欢" else "喜欢",
@@ -212,7 +214,7 @@ fun AddToPlaylistSheet(
                     }
                 }
                 items(playlists, key = { it.id }) { playlist ->
-                    SheetActionItem(Icons.Rounded.QueueMusic, playlist.name) {
+                    SheetActionItem(Icons.AutoMirrored.Rounded.QueueMusic, playlist.name) {
                         onSelectPlaylist(playlist)
                         onDismiss()
                     }
@@ -279,15 +281,17 @@ fun QueueSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { onClear(); onDismiss() }) { Text("清空") }
+                TextButton(enabled = state.queue.isNotEmpty(), onClick = { onClear(); onDismiss() }) { Text("清空") }
+                TextButton(onClick = onDismiss) { Text("关闭") }
             }
             HorizontalDivider()
             LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-                itemsIndexed(state.queue, key = { _, track -> track.id }) { index, track ->
+                itemsIndexed(state.queue, key = { index, track -> "$index:${track.id}" }) { index, track ->
                     TrackRow(
                         track = track,
+                        index = index + 1,
                         onClick = { onPlayIndex(index) },
-                        isPlaying = index == state.currentIndex,
+                        playback = state.trackPlayback.takeIf { index == state.currentIndex },
                         trailing = {
                             IconButton(onClick = { onRemove(track) }) {
                                 Icon(Icons.Rounded.Close, contentDescription = "移出队列")

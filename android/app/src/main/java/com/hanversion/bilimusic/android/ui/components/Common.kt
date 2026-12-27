@@ -1,11 +1,11 @@
 package com.hanversion.bilimusic.android.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,7 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,9 +48,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.hanversion.bilimusic.android.core.formatCount
 import com.hanversion.bilimusic.android.core.formatTimecode
 import com.hanversion.bilimusic.android.model.Track
+import com.hanversion.bilimusic.android.player.TrackPlayback
 
 @Composable
 fun Artwork(
@@ -51,61 +59,25 @@ fun Artwork(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (url.isNullOrEmpty()) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(size * 0.45f),
-            )
-        } else {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(url)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
+    ArtworkFill(url, modifier.size(size), cornerRadius)
 }
 
-/** 方形封面（列表、卡片通用），宽高由调用方决定。 */
 @Composable
 fun ArtworkFill(
     url: String?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
     Box(
-        modifier = modifier
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(RoundedCornerShape(cornerRadius)).background(
+            Brush.linearGradient(listOf(Color(0xFFFFD3E2), Color(0xFFDDD5FF))),
+        ),
         contentAlignment = Alignment.Center,
     ) {
-        if (url.isNullOrEmpty()) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            )
-        } else {
+        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFF956A9F))
+        if (!url.isNullOrBlank()) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(url)
-                    .crossfade(true)
-                    .build(),
+                model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -119,54 +91,93 @@ fun TrackRow(
     track: Track,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isPlaying: Boolean = false,
+    playback: TrackPlayback? = null,
     onMenu: (() -> Unit)? = null,
     subtitle: String? = null,
+    index: Int? = null,
+    favorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val current = playback?.trackId == track.id
+    val playing = current && playback?.isPlaying == true
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onMenu, onLongClickLabel = "更多操作")
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(url = track.coverUrl, size = 48.dp)
-        Spacer(Modifier.width(12.dp))
+        if (index != null) {
+            Box(Modifier.width(30.dp).padding(end = 5.dp), contentAlignment = Alignment.Center) {
+                if (playing) {
+                    Icon(Icons.Rounded.GraphicEq, "正在播放", Modifier.size(20.dp), tint = colors.primary)
+                } else {
+                    Text(
+                        index.toString(),
+                        textAlign = TextAlign.Center,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (current) colors.primary else colors.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Box(contentAlignment = Alignment.Center) {
+            Artwork(track.coverUrl, size = 42.dp, cornerRadius = 7.dp)
+            if (playing && index == null) {
+                Box(
+                    Modifier.size(42.dp).background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.GraphicEq, "当前曲目", tint = Color.White, modifier = Modifier.size(21.dp)) }
+            }
+        }
+        Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title.ifEmpty { "未命名视频" },
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (current) colors.primary else colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
             Text(
-                text = subtitle ?: buildString {
-                    append(track.artist.ifEmpty { "Bilibili 用户" })
-                    if (track.playCount > 0) append(" · ${formatCount(track.playCount)}次播放")
-                    if (track.duration > 0) append(" · ${formatTimecode(track.duration)}")
-                },
+                text = subtitle ?: listOfNotNull(
+                    track.artist.ifBlank { "Bilibili 用户" },
+                    track.albumTitle?.takeIf { it.isNotBlank() && it != track.title },
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (isPlaying) {
-            Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = "正在播放",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+        if (track.duration > 0 && trailing == null) {
+            Text(
+                formatTimecode(track.duration),
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
             )
         }
         trailing?.invoke()
-        if (onMenu != null) {
+        if (onToggleFavorite != null) {
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = if (favorite) "取消喜欢" else "喜欢",
+                    modifier = Modifier.size(19.dp),
+                    tint = if (favorite) colors.primary else colors.onSurfaceVariant,
+                )
+            }
+        } else if (onMenu != null) {
             IconButton(onClick = onMenu) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "更多操作")
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = "更多操作", tint = colors.onSurfaceVariant)
             }
         }
     }
@@ -179,6 +190,7 @@ fun SectionHeader(
     subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    icon: ImageVector? = null,
 ) {
     Row(
         modifier = modifier
@@ -186,8 +198,12 @@ fun SectionHeader(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(9.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleLarge)
+            Text(text = title, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
             if (subtitle != null) {
                 Text(
                     text = subtitle,
@@ -203,6 +219,26 @@ fun SectionHeader(
 }
 
 @Composable
+internal fun ConfirmClearDialog(
+    title: String,
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(); onDismiss() }) {
+                Text("清空", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
 fun LoadingBox(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
@@ -212,7 +248,7 @@ fun LoadingBox(modifier: Modifier = Modifier) {
 @Composable
 fun ErrorBox(
     message: String,
-    onRetry: (() -> Unit)? = null,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -231,13 +267,12 @@ fun ErrorBox(
         Spacer(Modifier.height(12.dp))
         Text(
             text = message,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (onRetry != null) {
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = onRetry) { Text("重试") }
-        }
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onRetry) { Text("重试") }
     }
 }
 
@@ -264,6 +299,7 @@ fun EmptyBox(
         Spacer(Modifier.height(12.dp))
         Text(
             text = message,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -301,5 +337,3 @@ fun LoadMoreFooter(
         }
     }
 }
-
-val ListContentPadding: PaddingValues = PaddingValues(bottom = 96.dp)

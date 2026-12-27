@@ -292,41 +292,36 @@ class BiliApi @Inject constructor(
      * fallback 用于音乐中心曲目：部分曲目的 bvid 稿件已不存在
      * （`/x/web-interface/view` 返回 -404），但其音乐原生流可经 avid+cid 直取。
      */
-    suspend fun extractAudio(
-        trackId: String,
-        bvid: String,
-        aid: String?,
-        cid: String?,
-        quality: AudioQuality,
-    ): TrackSource {
+    suspend fun extractAudio(track: Track, quality: AudioQuality): TrackSource {
+        val bvid = track.playableBvid
+        val aid = track.aid?.toLongOrNull()?.takeIf { it > 0 }
+        val cid = track.cid?.toLongOrNull()?.takeIf { it > 0 }
         try {
-            val identity = playableIdentity(bvid, aid, cid)
-            var source = source(trackId, identity, quality)
-            val detail = runCatching { detail(identity.bvid) }.getOrNull()
-            if (detail != null) {
-                source = source.copy(
-                    title = detail.title,
-                    artist = detail.ownerName,
-                    coverUrl = detail.pic,
-                    duration = if (source.duration == 0.0) detail.duration else source.duration,
-                )
+            val info = if (aid == null || cid == null) detail(bvid) else null
+            val identity = PlayableIdentity(
+                info?.bvid?.ifBlank { bvid } ?: bvid,
+                aid ?: checkNotNull(info).aid,
+                cid ?: info?.cidForPage(track.pageNumber) ?: throw BiliError.Unsupported("找不到对应分集"),
+            )
+            val audio = source(track.id, identity, quality)
+            val detail = info ?: try {
+                detail(identity.bvid)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                return audio
             }
-            return source
+            val part = detail.pages.takeIf { it.size > 1 }?.firstOrNull { it.cid == identity.cid }
+            return audio.copy(
+                title = part?.part?.ifBlank { detail.title } ?: detail.title,
+                artist = detail.ownerName,
+                coverUrl = detail.pic,
+                duration = part?.duration ?: detail.duration,
+            )
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            val aidValue = aid?.toLongOrNull()?.takeIf { it != 0L }
-            val cidValue = cid?.toLongOrNull()?.takeIf { it != 0L }
-            if (aidValue == null || cidValue == null) throw error
-            return extractAudioByAvidCid(trackId, aidValue, cidValue, bvid, quality)
+            if (aid == null || cid == null) throw error
+            return extractAudioByAvidCid(track.id, aid, cid, bvid, quality)
         }
-    }
-
-    private suspend fun playableIdentity(bvid: String, aid: String?, cid: String?): PlayableIdentity {
-        val aidValue = aid?.toLongOrNull()?.takeIf { it != 0L }
-        val cidValue = cid?.toLongOrNull()?.takeIf { it != 0L }
-        if (aidValue != null && cidValue != null) return PlayableIdentity(bvid, aidValue, cidValue)
-        val detail = detail(bvid)
-        return PlayableIdentity(detail.bvid, detail.aid, detail.cid)
     }
 
     private suspend fun source(trackId: String, identity: PlayableIdentity, quality: AudioQuality): TrackSource {
@@ -380,7 +375,7 @@ class BiliApi @Inject constructor(
 
     /** 多 P 视频展开为专辑队列：单集标题优先，视频总标题作为专辑名。 */
     suspend fun pageTracks(track: Track): List<Track> {
-        val bvid = track.bvid.ifEmpty { track.id }
+        val bvid = track.playableBvid
         if (bvid.isEmpty()) return listOf(track)
         val detail = detail(bvid)
         if (detail.pages.size <= 1) return listOf(track)
@@ -568,7 +563,7 @@ class BiliApi @Inject constructor(
 
     private suspend fun pageMetadata(track: Track): MusicMetadata? {
         if (track.bvid.isEmpty()) return null
-        val pageUrl = videoPageUrl(track)
+        val pageUrl = track.videoPageUrl
 
         pageCache[pageUrl]?.let { (at, value) ->
             if (System.currentTimeMillis() - at < PAGE_CACHE_TTL) return value
@@ -588,15 +583,6 @@ class BiliApi @Inject constructor(
         }
         pageCache[pageUrl] = System.currentTimeMillis() to metadata
         return metadata
-    }
-
-    private fun videoPageUrl(track: Track): String {
-        val p = track.videoUrl.substringAfter("?p=", "").substringBefore("&").toIntOrNull()
-        return if (p != null && p > 0) {
-            "https://www.bilibili.com/video/${track.bvid}/?p=$p"
-        } else {
-            "https://www.bilibili.com/video/${track.bvid}/"
-        }
     }
 
     private fun parsePageMetadata(html: String): MusicMetadata? {

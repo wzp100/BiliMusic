@@ -250,30 +250,23 @@ private extension DynamicVideo {
 struct CategoriesView: View {
     @EnvironmentObject private var app: AppState
 
-    private struct Category: Identifiable {
+    private struct Category: Identifiable, Decodable {
         var id: String { label }
         let label: String
         let keyword: String
         let symbol: String
-        let colors: [Color]
+        let palette: [String]
+
+        var colors: [Color] {
+            palette.compactMap { UInt32($0, radix: 16) }.map { Color(hex: $0) }
+        }
     }
 
-    private let categories: [Category] = [
-        .init(label: "经典", keyword: "经典老歌", symbol: "opticaldisc.fill", colors: [Color(hex: 0xF0576E), Color(hex: 0xFF9A8B)]),
-        .init(label: "流行", keyword: "流行音乐", symbol: "sparkles", colors: [Color(hex: 0x3B82F6), Color(hex: 0x7DD3FC)]),
-        .init(label: "Jpop", keyword: "Jpop", symbol: "headphones", colors: [Color(hex: 0x8B5CF6), Color(hex: 0xC4B5FD)]),
-        .init(label: "摇滚", keyword: "摇滚", symbol: "guitars.fill", colors: [Color(hex: 0xDC2626), Color(hex: 0xFCA5A5)]),
-        .init(label: "说唱", keyword: "说唱", symbol: "mic.fill", colors: [Color(hex: 0xD97706), Color(hex: 0xFCD34D)]),
-        .init(label: "英文", keyword: "英文歌", symbol: "radio.fill", colors: [Color(hex: 0x0891B2), Color(hex: 0x67E8F9)]),
-        .init(label: "日文", keyword: "日文歌", symbol: "music.note", colors: [Color(hex: 0xDB2777), Color(hex: 0xF9A8D4)]),
-        .init(label: "二次元", keyword: "二次元音乐", symbol: "wand.and.stars", colors: [Color(hex: 0x7C3AED), Color(hex: 0xA78BFA)]),
-        .init(label: "纯音乐", keyword: "纯音乐", symbol: "pianokeys", colors: [Color(hex: 0x059669), Color(hex: 0x6EE7B7)]),
-        .init(label: "电音", keyword: "电音", symbol: "waveform.path", colors: [Color(hex: 0x4F46E5), Color(hex: 0xA5B4FC)]),
-        .init(label: "Kpop", keyword: "Kpop", symbol: "headphones", colors: [Color(hex: 0x0D9488), Color(hex: 0x5EEAD4)]),
-        .init(label: "古风", keyword: "古风音乐", symbol: "leaf.fill", colors: [Color(hex: 0xEA580C), Color(hex: 0xFDBA74)]),
-        .init(label: "民谣", keyword: "民谣", symbol: "guitars", colors: [Color(hex: 0x65A30D), Color(hex: 0xBEF264)]),
-        .init(label: "爵士", keyword: "爵士乐", symbol: "waveform", colors: [Color(hex: 0x0284C7), Color(hex: 0x7DD3FC)]),
-    ]
+    private static let categories: [Category] = {
+        guard let url = Bundle.main.url(forResource: "music-categories", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Category].self, from: data)) ?? []
+    }()
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)]
 
@@ -293,7 +286,7 @@ struct CategoriesView: View {
 
             MusicSection(title: "常见分类", systemImage: "square.grid.2x2.fill") {
                 LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(categories) { category in
+                    ForEach(Self.categories) { category in
                         Button {
                             app.search(category.keyword, type: .video)
                         } label: {

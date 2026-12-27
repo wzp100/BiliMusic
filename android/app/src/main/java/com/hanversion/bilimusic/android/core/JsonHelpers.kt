@@ -1,5 +1,6 @@
 package com.hanversion.bilimusic.android.core
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -12,6 +13,11 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 
 private val EMPTY_OBJECT = JsonObject(emptyMap())
+
+internal inline fun <reified T> readBundledJson(fileName: String): T {
+    val stream = checkNotNull(Json::class.java.getResourceAsStream("/$fileName")) { "Missing $fileName" }
+    return Json.decodeFromString<T>(stream.bufferedReader().use { it.readText() })
+}
 
 fun JsonElement?.asObject(): JsonObject = this as? JsonObject ?: EMPTY_OBJECT
 

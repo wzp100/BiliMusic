@@ -1,0 +1,16 @@
+[
+  {"label": "经典", "keyword": "经典老歌", "symbol": "opticaldisc.fill", "palette": ["F0576E", "FF9A8B"]},
+  {"label": "流行", "keyword": "流行音乐", "symbol": "sparkles", "palette": ["3B82F6", "7DD3FC"]},
+  {"label": "Jpop", "keyword": "Jpop", "symbol": "headphones", "palette": ["8B5CF6", "C4B5FD"]},
+  {"label": "摇滚", "keyword": "摇滚", "symbol": "guitars.fill", "palette": ["DC2626", "FCA5A5"]},
+  {"label": "说唱", "keyword": "说唱", "symbol": "mic.fill", "palette": ["D97706", "FCD34D"]},
+  {"label": "英文", "keyword": "英文歌", "symbol": "radio.fill", "palette": ["0891B2", "67E8F9"]},
+  {"label": "日文", "keyword": "日文歌", "symbol": "music.note", "palette": ["DB2777", "F9A8D4"]},
+  {"label": "二次元", "keyword": "二次元音乐", "symbol": "wand.and.stars", "palette": ["7C3AED", "A78BFA"]},
+  {"label": "纯音乐", "keyword": "纯音乐", "symbol": "pianokeys", "palette": ["059669", "6EE7B7"]},
+  {"label": "电音", "keyword": "电音", "symbol": "waveform.path", "palette": ["4F46E5", "A5B4FC"]},
+  {"label": "Kpop", "keyword": "Kpop", "symbol": "headphones", "palette": ["0D9488", "5EEAD4"]},
+  {"label": "古风", "keyword": "古风音乐", "symbol": "leaf.fill", "palette": ["EA580C", "FDBA74"]},
+  {"label": "民谣", "keyword": "民谣", "symbol": "guitars", "palette": ["65A30D", "BEF264"]},
+  {"label": "爵士", "keyword": "爵士乐", "symbol": "waveform", "palette": ["0284C7", "7DD3FC"]}
+]

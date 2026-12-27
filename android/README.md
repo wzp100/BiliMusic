@@ -9,9 +9,9 @@ BiliMusic 的 Android 原生客户端，使用 **Kotlin + Jetpack Compose + Mate
 
 ## 界面形态
 
-底部标签栏（首页 / 播客 / 资料库 / 分类 / 设置），标签栏上方常驻迷你播放条，
-点击播放条展开全屏播放页（封面与歌词切换、进度、随机、循环、喜欢、下载、评论、队列）。
-首页右上角进入搜索；分类点击后直接进入对应关键词的搜索结果。
+手机竖屏使用底部标签栏，横屏和宽屏使用侧边导航。轻点迷你播放条展开播放器，长按打开队列。
+窄屏可在封面和歌词之间切换，平板可同时显示封面、控制区和歌词。设置中的「显示歌词」决定打开播放器时的默认视图。
+首页右上角可进入搜索，点击分类会直接搜索对应关键词。
 
 ## 架构
 
@@ -101,11 +101,11 @@ app/build/outputs/apk/debug/app-debug.apk
 ## 测试
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest lintDebug assembleDebugAndroidTest
+./gradlew connectedDebugAndroidTest
 ```
 
-单元测试覆盖纯逻辑部分：WBI 签名（与独立实现对拍）、JSON 取值与时长 / 播放量格式化、
-云同步合并与墓碑、LRC 解析。
+第一条命令运行单元测试与静态检查，并构建设备测试包。第二条需要已连接的 Android 设备或模拟器，覆盖歌词定位、手势、播放控制和不同窗口尺寸。
 
 ## 功能
 
@@ -115,7 +115,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - UP 主空间：投稿列表（滚动加载）
 - 资料库：最近播放、喜欢、本地歌单、B 站云收藏夹、B 站官方历史、离线下载
 - 播放：DASH 音频流、队列、随机 / 循环、进度拖动、后台播放与通知栏控制、播放状态持久化
-- 播放页：封面 / 歌词切换、歌词点击跳转、手动歌词匹配（网络候选 + B 站官方字幕）、评论
+- 播放页支持逐行高亮、点击跳转、手动匹配、应用音量和评论。浏览歌词后会自动回到当前行，无时间轴的歌词只支持阅读。
 - 离线下载：按设置音质解析音源、进度、取消、失败重试、删除、清空；播放时优先使用本地文件
 - WebDAV 双向同步：歌单与「我喜欢」，兼容 Electron / Apple 版 `bilimusic/sync.json`，
   支持双向合并、上传 / 下载覆盖、ETag 冲突检测与自动同步
@@ -126,8 +126,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 与其它端的关系
 
-接口端点、参数与回退策略逐条对应 Apple 端 `Core/BiliAPI.swift`；
-WBI 签名、首页 Cookie 预热、扫码轮询、歌词标题清洗、资料库墓碑与合并算法也保持一致。
+Android 和 Apple 客户端共用 [歌词接口与清洗规则](../shared/lyrics/lyrics-rules.json) 和 [分类数据](../shared/catalog/music-categories.json)，由各端原生界面呈现。
 B 站接口在原生端没有 Electron 主进程那层代理，改为在 OkHttp 里统一注入 Referer / Origin / UA 与 Cookie。
 
 人机验证使用 `assets/geetest.html` 和随应用打包的极验 v3 加载器 `assets/gt.js`
@@ -139,10 +138,8 @@ B 站接口在原生端没有 Electron 主进程那层代理，改为在 OkHttp 
 - 已通过命令行编译打包与单元测试，并在华为 Mate 40 Pro（NOH-AN00）上安装运行：
   首页数据与封面加载正常，点击曲目可以起播并推进进度。
 - 账号登录实测需要用户在设备上完成人机验证和手机号验证。测试使用模拟响应，不发送真实短信。
-- 离线下载、WebDAV 同步、歌词匹配等还没有在设备上走过完整流程。
+- 离线下载、WebDAV 同步还没有在设备上走过完整流程。
 - WBI 签名算法已用同一份实现对 B 站线上搜索接口验证（返回 code = 0）。
-- 仅面向手机竖屏布局，没有针对平板 / 横屏做自适应。
 - 下载目录固定为应用专属外部目录（`Android/data/<包名>/files/downloads`），不支持自定义目录与迁移。
 - 下载在应用进程内执行，进程被系统回收时不会续传。
-- 播放页没有独立音量控制，使用系统媒体音量。
 - 本地未配置签名时，release 构建会使用 debug 签名。覆盖安装前须确认新旧 APK 签名一致。
