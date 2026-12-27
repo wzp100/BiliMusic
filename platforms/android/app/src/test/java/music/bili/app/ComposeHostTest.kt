@@ -157,7 +157,25 @@ class ComposeHostTest {
         ui.onNodeWithTag("import.text", useUnmergedTree = true).assertDoesNotExist()
         assertNoEditorFocused()
         ui.onNode(hasText("资料库") and isFocused(), useUnmergedTree = true).assertIsDisplayed()
-        account.performScrollTo().performClick().assertIsFocused()
+        // The import notice is posted after the library update. Wait for its
+        // whole lifetime, including the exit animation, so it cannot intercept
+        // a tap at the bottom of this compact viewport.
+        val notice = ui.onAllNodesWithText("导入完成", useUnmergedTree = true)
+        awaitEvent { notice.fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(15_000) {
+            ui.mainClock.advanceTimeBy(100L)
+            shadowOf(Looper.getMainLooper()).idleFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            client.message.isEmpty() && notice.fetchSemanticsNodes().isEmpty()
+        }
+        assertNoEditorFocused()
+        account.performScrollTo().assertIsDisplayed()
+        ui.waitForIdle()
+        account.performClick()
+        awaitEvent {
+            ui.onAllNodes(hasTestTag("auth.username") and isFocused(), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        account.assertIsFocused()
         account.performTextReplacement("listener")
         account.assertIsFocused().assertTextContains("listener")
     }
@@ -185,6 +203,36 @@ class ComposeHostTest {
             }
             assertNoEditorFocused()
         }
+    }
+
+    @Test fun partiallyVisibleAccountRowScrollsBeforeClick() {
+        ui.onNodeWithTag("nav.settings").performClick()
+        val child = hasAnyDescendant(hasTestTag("auth.sms"))
+        val row = ui.onNode(
+            SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and child,
+            useUnmergedTree = true
+        )
+        val page = ui.onNode(
+            SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange) and child,
+            useUnmergedTree = true
+        )
+        // Expose only the top padding of the row at the bottom of the page.
+        // The chip must be brought into view by the real scenario driver.
+        val dy = row.fetchSemanticsNode().positionInRoot.y - page.fetchSemanticsNode().boundsInRoot.bottom + 3f
+        page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dy) }
+        ui.waitForIdle()
+        val before = row.fetchSemanticsNode()
+        Assert.assertTrue("Row must start clipped: ${before.boundsInRoot}, ${before.size}",
+            before.boundsInRoot.height in 1f..(before.size.height / 4f))
+        val steps = org.json.JSONObject(
+            """{"send":[{"tap":"auth.sms"},{"expect":"请检查国家区号和手机号"}]}"""
+        )
+        ScenarioDriver(
+            ui, { error("No platform interaction expected") },
+            pump = { shadowOf(Looper.getMainLooper()).idle() }, timeoutMs = 5_000
+        ).run(steps, "send")
+        val after = row.fetchSemanticsNode()
+        Assert.assertTrue(after.boundsInRoot.height >= after.size.height / 2f)
     }
 
     @Test fun webDavDoneClearsFocusAndSaveEnablesConnectionTest() {

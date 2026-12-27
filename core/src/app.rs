@@ -597,6 +597,21 @@ mod tests {
             },
         )
         .unwrap();
+        // Adding a server alone must not write to it on a fresh install.
+        assert!(!app.settings.auto_sync);
+        assert!(!app.jobs.contains_key(&Lane::Auto));
+        tokio::time::advance(Duration::from_secs(5)).await;
+        assert!(rx.try_recv().is_err());
+        app.command(
+            2,
+            Command::SaveSettings {
+                settings: Settings {
+                    auto_sync: true,
+                    ..app.settings.clone()
+                },
+            },
+        )
+        .unwrap();
         assert!(app.jobs.contains_key(&Lane::Auto));
 
         let mut complete = async |app: &mut App, expected: Lane, network_failure: bool| {
@@ -621,11 +636,11 @@ mod tests {
         };
 
         // A connection test cannot satisfy a pending automatic merge.
-        app.synchronize(2, SyncMode::Test).unwrap();
+        app.synchronize(3, SyncMode::Test).unwrap();
         complete(&mut app, Lane::Sync, false).await;
         complete(&mut app, Lane::Auto, false).await;
         assert!(app.sync.running);
-        for (id, name) in [(3, "本地编辑一"), (4, "本地编辑二")] {
+        for (id, name) in [(4, "本地编辑一"), (5, "本地编辑二")] {
             app.command(
                 id,
                 Command::CreatePlaylist {

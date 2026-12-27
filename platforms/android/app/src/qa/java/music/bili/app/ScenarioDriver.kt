@@ -41,12 +41,37 @@ internal class ScenarioDriver(
         return ui.onAllNodes(selector, useUnmergedTree = true)[index]
     }
 
+    // A partially clipped row can pass isDisplayed while its chips are
+    // completely outside the vertical viewport. Check each scroll axis
+    // separately. A wider or taller item only needs to fill its viewport.
+    private fun readyForInput(target: SemanticsNodeInteraction): Boolean {
+        if (!target.isDisplayed()) return false
+        val node = target.fetchSemanticsNode()
+        return ui.runOnUiThread {
+            val parents = generateSequence(node.parent) { it.parent }.toList()
+            val visible = node.boundsInRoot
+            val horizontal = parents.firstOrNull {
+                it.config.contains(SemanticsProperties.HorizontalScrollAxisRange)
+            }
+            val vertical = parents.firstOrNull {
+                it.config.contains(SemanticsProperties.VerticalScrollAxisRange)
+            }
+            fun enough(clipped: Float, actual: Int, viewport: Float?): Boolean {
+                if (clipped <= 0f || actual <= 0) return false
+                if (viewport == null) return true
+                return viewport > 0f && clipped + 1f >= 0.75f * minOf(actual.toFloat(), viewport)
+            }
+            enough(visible.width, node.size.width, horizontal?.boundsInRoot?.width) &&
+                enough(visible.height, node.size.height, vertical?.boundsInRoot?.height)
+        }
+    }
+
     // performScrollTo() can spin without delivering a frame when the
     // Compose test clock is manual. Request the nearest real scroll action,
     // let the next frame lay out the item, and retry only until the deadline.
     private fun reveal(target: SemanticsNodeInteraction, label: String) {
         waitFor("scroll to $label") {
-            if (target.isDisplayed()) return@waitFor true
+            if (readyForInput(target)) return@waitFor true
             val item = target.fetchSemanticsNode()
             ui.runOnUiThread {
                 val parent = generateSequence(item.parent) { it.parent }
@@ -77,7 +102,7 @@ internal class ScenarioDriver(
 
     private fun show(id: String, index: Int): SemanticsNodeInteraction {
         val target = node(id, index)
-        if (!target.isDisplayed()) {
+        if (!readyForInput(target)) {
             // A horizontal chip row can itself be below the viewport of a
             // vertical settings page. Reveal the row before its button.
             val row = SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
@@ -86,7 +111,7 @@ internal class ScenarioDriver(
             if (find(row).isNotEmpty()) {
                 reveal(ui.onAllNodes(row, useUnmergedTree = true).onFirst(), "row containing $id")
             }
-            if (!target.isDisplayed()) reveal(target, id)
+            if (!readyForInput(target)) reveal(target, id)
         }
         return target.assertIsDisplayed()
     }

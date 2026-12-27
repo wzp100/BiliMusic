@@ -15,7 +15,9 @@
 
 ## Android 2.0 预览版
 
-此版本支持 Android 8.0 及以上的 64 位 ARM 和 x86 系统。应用名称为 **BiliMusic 预览版**，可与 Android 1.1.0 并排安装。请保留旧应用，并先导出歌单。使用 WebDAV 的用户还应备份 `bilimusic/sync.json`。迁移和回退方法见[分步说明](docs/migration.md#android-110)。全平台正式版仍需通过各端设备验证和发布检查。
+[查看 2.0.0 Preview 1 与安装包](https://github.com/wzp100/BiliMusic/releases/tag/v2.0.0-preview.1) · [1.1.0 稳定版](https://github.com/wzp100/BiliMusic/releases/tag/v1.1.0)
+
+请下载发布页 Assets 下的 `BiliMusic-Android-2.0.0-preview.1.apk`，可用同页的 `SHA256SUMS.txt` 核对文件。此版本支持 Android 8.0 及以上的 64 位 ARM 和 x86 系统。应用名称为 **BiliMusic 预览版**，可与 Android 1.1.0 并排安装。请保留旧应用，并先导出歌单。使用 WebDAV 的用户还应备份 `bilimusic/sync.json`。迁移和回退方法见[分步说明](docs/migration.md#android-110)。全平台正式版仍需通过各端设备验证和发布检查。
 
 ## 使用
 

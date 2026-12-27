@@ -2,7 +2,9 @@
 
 # BiliMusic
 
-This Android preview runs on 64-bit Android 8.0 and later. Its application ID is `com.hanversion.bilimusic.preview`, so version 1.1.0 can remain installed. Keep the old app and export its playlists first. If you use WebDAV, back up `bilimusic/sync.json` and disable auto-sync on the old client before importing. See the [migration guide](docs/migration.md#android-110). Other native packages still require platform verification.
+[Android 2.0.0 Preview 1](https://github.com/wzp100/BiliMusic/releases/tag/v2.0.0-preview.1) · [Stable 1.1.0](https://github.com/wzp100/BiliMusic/releases/tag/v1.1.0)
+
+Download `BiliMusic-Android-2.0.0-preview.1.apk` from the preview release and verify it against `SHA256SUMS.txt`. This Android preview runs on 64-bit Android 8.0 and later. Its application ID is `com.hanversion.bilimusic.preview`, so version 1.1.0 can remain installed. Keep the old app and export its playlists first. If you use WebDAV, back up `bilimusic/sync.json` and disable auto-sync on the old client before importing. See the [migration guide](docs/migration.md#android-110). Other native packages still require platform verification.
 
 Turn videos, multi-part uploads and Bilibili collections into a music library. Search videos and creators, manage the play queue, follow timed subtitles, choose alternate lyrics, download eligible audio and sync playlists and favorites over WebDAV.
 
