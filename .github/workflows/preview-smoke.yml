@@ -58,7 +58,13 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           image='system-images;android-26;google_apis;x86_64'
           sdkmanager 'emulator' 'platform-tools' "$image"
-          echo no | avdmanager create avd -n preview -k "$image" -d pixel
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd="$ANDROID_AVD_HOME/preview.avd"
+          echo no | avdmanager create avd -f -n preview -k "$image" -d pixel -p "$avd"
+          test -s "$avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-26\n' "$avd" > "$ANDROID_AVD_HOME/preview.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx preview
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd preview -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
           pid=$!
