@@ -1,0 +1,95 @@
+name: Signed Android preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Android preview tag or draft
+        required: true
+        type: string
+  push:
+    branches: [refactor/native]
+    paths: [.github/workflows/preview-smoke.yml]
+
+permissions: {}
+
+jobs:
+  coexistence:
+    if: github.repository == 'wzp100/BiliMusic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Only maintainers can access a private release draft. No checkout,
+    # third-party actions, signing keys or release mutations in this job.
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch and authenticate the two distribution APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || 'v2.0.0-preview.1' }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          old=BiliMusic-Android-1.1.0-release.apk
+          apk=BiliMusic-Android-${TAG#v}.apk
+          gh release download v1.1.0 -R "$GITHUB_REPOSITORY" -p "$old"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$apk" -p SHA256SUMS.txt
+          unset GH_TOKEN
+          sha256sum "$apk" | cmp - SHA256SUMS.txt
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          for file in "$old" "$apk"; do
+            "$tools/apksigner" verify --print-certs "$file" > signature
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 1b88e8370794746f54e18326483cb28e62d12e8ceadbd3215e0f9cc18bc51068' signature
+            test "$(grep -c 'certificate SHA-256 digest:' signature)" = 1
+          done
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > identity
+          grep -F "package: name='com.hanversion.bilimusic.preview'" identity
+          grep -F "versionName='${TAG#v}'" identity
+          if grep -q application-debuggable identity; then exit 1; fi
+          mv "$old" stable.apk
+          mv "$apk" preview.apk
+      - name: Boot a disposable Android 8.0 emulator
+        run: |
+          set -euo pipefail
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          image='system-images;android-26;google_apis;x86_64'
+          sdkmanager 'emulator' 'platform-tools' "$image"
+          echo no | avdmanager create avd -n preview -k "$image" -d pixel
+          "$ANDROID_HOME/emulator/emulator" -avd preview -no-snapshot -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-metrics > emulator.log 2>&1 &
+          timeout 180 adb wait-for-device || { tail -40 emulator.log; exit 1; }
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
+          adb shell input keyevent 82
+          adb shell svc power stayon true
+      - name: Check simultaneous installation and two cold launches
+        run: |
+          set -euo pipefail
+          stable=com.hanversion.bilimusic.android
+          preview=com.hanversion.bilimusic.preview
+          adb install stable.apk
+          adb install preview.apk
+          uid() { adb shell dumpsys package "$1" | sed -n 's/^ *userId=\([0-9]*\).*/\1/p'; }
+          first=$(uid "$stable")
+          second=$(uid "$preview")
+          [[ "$first" =~ ^[0-9]+$ && "$second" =~ ^[0-9]+$ && "$first" != "$second" ]]
+          for attempt in 1 2; do
+            adb shell am force-stop "$preview"
+            adb shell am start -W -n "$preview/music.bili.app.MainActivity" | tee launch
+            grep -F 'Status: ok' launch
+            for i in {1..12}; do
+              adb shell uiautomator dump /sdcard/screen.xml || true
+              adb exec-out cat /sdcard/screen.xml > screen.xml || true
+              if grep -q '资料库' screen.xml && grep -q '未在播放' screen.xml; then break; fi
+              sleep 1
+            done
+            grep -q "package=\"$preview\"" screen.xml
+            grep -q '资料库' screen.xml
+            grep -q '未在播放' screen.xml
+            adb shell pidof "$preview"
+            echo "Launch $attempt passed"
+          done
+          test "$(uid "$stable")" = "$first"
+          echo "::notice title=Android 8.0::Installed v1.1.0 and preview with separate UIDs. Library and player visible twice. SHA256 $(sha256sum preview.apk | cut -d ' ' -f1)"
