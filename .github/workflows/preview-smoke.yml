@@ -85,10 +85,12 @@ jobs:
         run: |
           set -euo pipefail
           trap 'echo "::error::Installation or cold launch failed at line $LINENO"' ERR
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb get-state | grep -qx device
           stable=com.hanversion.bilimusic.android
           preview=com.hanversion.bilimusic.preview
-          adb install stable.apk
-          adb install preview.apk
+          adb install --no-streaming stable.apk
+          adb install --no-streaming preview.apk
           uid() { adb shell dumpsys package "$1" | sed -n 's/^ *userId=\([0-9]*\).*/\1/p'; }
           first=$(uid "$stable")
           second=$(uid "$preview")
