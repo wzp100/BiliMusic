@@ -8,7 +8,7 @@ on:
         required: true
         type: string
   push:
-    branches: [refactor/native]
+    branches: [refactor/native, verify/preview]
     paths: [.github/workflows/preview-smoke.yml]
 
 permissions: {}
@@ -52,14 +52,25 @@ jobs:
       - name: Boot a disposable Android 8.0 emulator
         run: |
           set -euo pipefail
+          trap 'echo "::error::Emulator initialization failed at line $LINENO"' ERR
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           image='system-images;android-26;google_apis;x86_64'
           sdkmanager 'emulator' 'platform-tools' "$image"
           echo no | avdmanager create avd -n preview -k "$image" -d pixel
-          "$ANDROID_HOME/emulator/emulator" -avd preview -no-snapshot -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-metrics > emulator.log 2>&1 &
-          timeout 180 adb wait-for-device || { tail -40 emulator.log; exit 1; }
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd preview -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
+          pid=$!
+          for i in {1..90}; do
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "::error::Emulator exited. $(tail -15 emulator.log | tr '\r\n' ' ' | cut -c1-1600)"
+              exit 1
+            fi
+            if adb get-state 2>/dev/null | grep -qx device; then break; fi
+            sleep 2
+          done
+          adb get-state | grep -qx device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
           adb shell input keyevent 82
@@ -67,6 +78,7 @@ jobs:
       - name: Check simultaneous installation and two cold launches
         run: |
           set -euo pipefail
+          trap 'echo "::error::Installation or cold launch failed at line $LINENO"' ERR
           stable=com.hanversion.bilimusic.android
           preview=com.hanversion.bilimusic.preview
           adb install stable.apk
