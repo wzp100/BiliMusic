@@ -1,5 +1,6 @@
 using BiliMusic.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace BiliMusic;
@@ -128,18 +129,34 @@ internal sealed partial class MainWindow
             playlistSelection.Clear();
             Refresh();
         }, choosing));
-        if (playlistSelection.Count != 0)
+        Action<string>? toggle = null;
+        if (choosing)
         {
-            actions.Children.Add(Pill("library.playlist.remove", $"移除 ({playlistSelection.Count})", () =>
+            var remove = Pill("library.playlist.remove", "移除", () =>
             {
                 if (!choosing || playlist != current.Id || playlistSelection.Count == 0) return;
                 Send(new Command.RemoveTracks(current.Id, [..playlistSelection]));
                 playlistSelection.Clear();
                 choosing = false;
-            }));
+            });
+            void UpdateCount()
+            {
+                var label = $"移除 ({playlistSelection.Count})";
+                remove.Content = label;
+                AutomationProperties.SetName(remove, label);
+                remove.Visibility = playlistSelection.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            }
+            UpdateCount();
+            actions.Children.Add(remove);
+            toggle = id =>
+            {
+                if (!choosing || playlist != current.Id || page != PageMode.Library || panel != PanelMode.None) return;
+                if (!playlistSelection.Add(id)) playlistSelection.Remove(id);
+                UpdateCount();
+            };
         }
         var view = Stack(14, Strip(1, back, name, edit, delete), Chips(actions));
-        Songs(view, current.Tracks, choosing ? current.Id : null);
+        Songs(view, current.Tracks, toggle);
         return view;
     }
 

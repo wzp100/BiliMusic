@@ -9,19 +9,24 @@ using Windows.Storage.Streams;
 
 namespace BiliMusic;
 
-internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Action<string> notify) : IDisposable
+internal sealed partial class AudioEngine(DispatcherQueue ui, Action<Command> send, Action<string> notify) : IDisposable
 {
     private MediaPlayer? player;
     private MediaSource? source;
     private IRandomAccessStream? input;
     private DecoderStream? decoder;
     private Action? detachPlayer;
+    private Action? detachFocus;
     private Action? detachControls;
     private SystemMediaTransportControls? controls;
     private Track? published;
     private bool mediaWarning;
     private long instance;
     private PlaybackState? latest;
+
+    // Compiled out of the production app. Only the isolated debug UI runner
+    // enables reporting, and only operation names and HRESULTs are recorded.
+    static partial void Report(string operation, int error = 0);
 
     public void Execute(AudioAction action)
     {
@@ -30,7 +35,10 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
         {
             switch (action.Op)
             {
-                case AudioOp.Load: Load(action); break;
+                case AudioOp.Load:
+                    Retire();
+                    Load(action);
+                    break;
                 case AudioOp.Play: player?.Play(); break;
                 case AudioOp.Pause:
                     player?.Pause();
@@ -45,7 +53,11 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
                     break;
             }
         }
-        catch { send(new Command.Feedback(action.Instance, AudioSignal.Failed, 0)); }
+        catch (Exception error)
+        {
+            Report(action.Op.ToString(), error.HResult);
+            send(new Command.Feedback(action.Instance, AudioSignal.Failed, 0));
+        }
     }
 
     private async void Load(AudioAction action)
@@ -54,19 +66,13 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
         void Feedback(AudioSignal signal, long value = 0) => send(new Command.Feedback(id, signal, value));
         try
         {
-            Retire();
             instance = id;
+            Report("Loading");
             var native = new MediaPlayer { AutoPlay = false, Volume = action.Volume, AudioCategory = MediaPlayerAudioCategory.Media };
             player = native;
-            native.CommandManager.IsEnabled = false;
             AttachControls(native, id);
+            AttachFocus(native, id);
             var session = native.PlaybackSession;
-            var focus = native.AudioStateMonitor;
-            void FocusChanged(AudioStateMonitor sender, object args)
-            {
-                // A low sound level is system ducking, not a user pause.
-                Feedback(sender.SoundLevel == SoundLevel.Muted ? AudioSignal.Interrupted : AudioSignal.ResumeAllowed);
-            }
             var timer = ui.CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(250);
             void Tick(DispatcherQueueTimer sender, object args)
@@ -77,10 +83,16 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
             {
                 if (native != player) return;
                 Feedback(AudioSignal.Duration, (long)session.NaturalDuration.TotalMilliseconds);
+                Report("Opened");
                 Feedback(AudioSignal.Ready);
             });
             void Ended(MediaPlayer sender, object args) => Feedback(AudioSignal.Ended);
-            void Failed(MediaPlayer sender, MediaPlayerFailedEventArgs args) => Feedback(AudioSignal.Failed);
+            void Failed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
+            {
+                if (Volatile.Read(ref instance) != id) return;
+                Report($"MediaFailed.{args.Error}", args.ExtendedErrorCode?.HResult ?? 0);
+                Feedback(AudioSignal.Failed);
+            }
             void DurationChanged(MediaPlaybackSession sender, object args) => ui.TryEnqueue(() =>
             {
                 if (native == player) Feedback(AudioSignal.Duration, (long)session.NaturalDuration.TotalMilliseconds);
@@ -89,6 +101,7 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
             {
                 if (native != player) return;
                 var state = session.PlaybackState;
+                Report($"State.{state}");
                 if (state == MediaPlaybackState.Playing)
                 {
                     timer.Start();
@@ -112,7 +125,6 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
                 native.MediaOpened -= Opened;
                 native.MediaEnded -= Ended;
                 native.MediaFailed -= Failed;
-                focus.SoundLevelChanged -= FocusChanged;
                 session.NaturalDurationChanged -= DurationChanged;
                 session.PlaybackStateChanged -= StateChanged;
             };
@@ -120,7 +132,6 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
             native.MediaOpened += Opened;
             native.MediaEnded += Ended;
             native.MediaFailed += Failed;
-            focus.SoundLevelChanged += FocusChanged;
             session.NaturalDurationChanged += DurationChanged;
             session.PlaybackStateChanged += StateChanged;
             if (latest != null) Update(latest);
@@ -143,10 +154,37 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
             }
             native.Source = source;
         }
-        catch
+        catch (Exception error)
         {
-            if (instance == id) { Retire(); Feedback(AudioSignal.Failed); }
+            if (instance != id) return;
+            Report("Load", error.HResult);
+            Retire();
+            Feedback(AudioSignal.Failed);
         }
+    }
+
+    private void AttachFocus(MediaPlayer native, long id)
+    {
+        void FocusChanged(AudioStateMonitor sender, object args)
+        {
+            if (id != Volatile.Read(ref instance)) return;
+            SoundLevel level;
+            try { level = sender.SoundLevel; }
+            catch (Exception error) { Report("FocusRead", error.HResult); return; }
+            // Low means system ducking. Only Muted should interrupt playback.
+            send(new Command.Feedback(id,
+                level == SoundLevel.Muted ? AudioSignal.Interrupted : AudioSignal.ResumeAllowed, 0));
+        }
+
+        // An unavailable system monitor should not prevent decoding.
+        try
+        {
+            var focus = native.AudioStateMonitor;
+            if (focus == null) return;
+            focus.SoundLevelChanged += FocusChanged;
+            detachFocus = () => focus.SoundLevelChanged -= FocusChanged;
+        }
+        catch (Exception error) { Report("FocusAttach", error.HResult); }
     }
 
     private void AttachControls(MediaPlayer native, long id)
@@ -170,15 +208,13 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
             => Dispatch(new Command.Seek((long)args.RequestedPlaybackPosition.TotalMilliseconds));
         try
         {
+            native.CommandManager.IsEnabled = false;
             var system = native.SystemMediaTransportControls;
-            detachControls = () =>
-            {
-                system.ButtonPressed -= Pressed;
-                system.PlaybackPositionChangeRequested -= Requested;
-                system.IsEnabled = false;
-            };
             system.ButtonPressed += Pressed;
+            detachControls = () => system.ButtonPressed -= Pressed;
             system.PlaybackPositionChangeRequested += Requested;
+            detachControls += () => system.PlaybackPositionChangeRequested -= Requested;
+            detachControls += () => system.IsEnabled = false;
             system.IsPlayEnabled = system.IsPauseEnabled = system.IsNextEnabled = system.IsPreviousEnabled = true;
             system.IsEnabled = true;
             controls = system;
@@ -234,6 +270,21 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
         catch (Exception error) { MediaUnavailable(error); }
     }
 
+    // Release each resource independently. An expired WinRT object can
+    // throw on unsubscribe, even when the next player is perfectly usable.
+    private static void Release(Action? release)
+    {
+        if (release == null) return;
+        foreach (Action action in release.GetInvocationList())
+        {
+            try { action(); }
+            catch (Exception error)
+            {
+                System.Diagnostics.Debug.WriteLine($"Media cleanup failed (0x{error.HResult:X8})");
+            }
+        }
+    }
+
     private void Retire()
     {
         var old = player;
@@ -241,20 +292,19 @@ internal sealed class AudioEngine(DispatcherQueue ui, Action<Command> send, Acti
         instance = 0;
         published = null;
         controls = null;
-        detachPlayer?.Invoke();
-        detachPlayer = null;
-        try { detachControls?.Invoke(); }
-        catch (Exception error) { System.Diagnostics.Debug.WriteLine($"Media controls detached (0x{error.HResult:X8})"); }
-        detachControls = null;
-        decoder?.Dispose();
+        Release(detachFocus);
+        Release(detachControls);
+        Release(detachPlayer);
+        detachFocus = detachControls = detachPlayer = null;
+        if (decoder != null) Release(decoder.Dispose);
         decoder = null;
         if (old != null)
         {
-            old.Source = null;
-            old.Dispose();
+            Release(() => old.Source = null);
+            Release(old.Dispose);
         }
-        source?.Dispose();
-        input?.Dispose();
+        if (source != null) Release(source.Dispose);
+        if (input != null) Release(input.Dispose);
         source = null;
         input = null;
     }

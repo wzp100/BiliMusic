@@ -48,6 +48,7 @@ def test_failures():
 def run(args):
     tail = collections.deque(maxlen=12)
     details = []
+    xctest = {}
     process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     remaining = 0
     for raw in process.stdout:
@@ -55,6 +56,18 @@ def run(args):
         sys.stdout.buffer.flush()
         line = preview(raw.decode("utf-8", "replace"))
         if not line:
+            continue
+        if "DebuggerVersionStore" in line or "IDELaunchParametersSnapshot" in line:
+            continue
+        # Keep the scenario and location, never the input or fixture contents.
+        match = re.search(r"\b(test_bm_\w+)\b", line)
+        if match and (": error:" in line or ("Test Case " in line and " failed" in line)):
+            step = re.search(r"\bstep \d+\b", line)
+            source = re.search(r"\b\w+\.swift:\d+", line)
+            reason = next((word for word in ("timeout", "hittable", "clickable", "scroll", "failed to find", "multiple matches")
+                           if word in line.lower()), "failed")
+            message = " ".join([match[1], *(m[0] for m in (step, source) if m), reason])
+            xctest.setdefault(match[1], message)
             continue
         tail.append(line)
         if len(details) >= 30:
@@ -67,7 +80,7 @@ def run(args):
     code = process.wait()
     if code:
         failures = list(test_failures()) if "test" in args else []
-        context = "\n".join(dict.fromkeys(failures[:20] + details + list(tail)))[:7500]
+        context = "\n".join(dict.fromkeys(list(xctest.values()) + failures[:20] + details + list(tail)))[:7500]
         escaped = context.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         print(f"::error title=Native verification failed::{escaped}")
     return code

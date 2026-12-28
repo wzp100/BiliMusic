@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows.Automation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -50,7 +51,10 @@ public abstract partial class ScenarioTest
                 }
                 catch (Exception e)
                 {
-                    throw new AssertFailedException($"{id}, step {index} {step} — {e.Message}", e);
+                    // Step values can contain credentials or an imported document.
+                    string action = step.EnumerateObject().First().Name;
+                    throw new AssertFailedException($"{id}, step {index} ({action}), " +
+                        $"{e.GetType().Name} 0x{e.HResult:X8}, {FailureDetails()}");
                 }
             }
             Assert.IsTrue(index >= 2);
@@ -84,6 +88,34 @@ public abstract partial class ScenarioTest
             Stop();
             if (Directory.Exists(DataDirectory)) Directory.Delete(DataDirectory, true);
         }
+    }
+
+    private string FailureDetails()
+    {
+        var details = new List<string>();
+        const string audio = @"\Aoutput=(present|missing|query-error-0x[0-9A-F]{8}) media=[A-Za-z.]{1,64} hr=0x[0-9A-F]{8}\z";
+        void Read(string name, string pattern)
+        {
+            try
+            {
+                var path = Path.Combine(DataDirectory, name);
+                if (!File.Exists(path)) return;
+                string value = File.ReadAllText(path);
+                if (Regex.IsMatch(value, pattern) && !details.Contains(value)) details.Add(value);
+            }
+            catch (IOException) { /* A diagnostic update may still be in progress. */ }
+        }
+        Read("ui.status", @"\Aunhandled=0x[0-9A-F]{8}\z");
+        Read("audio.error", audio);
+        Read("audio.status", audio);
+        try
+        {
+            if (app.HasExited) details.Add($"exit=0x{app.ExitCode:X8}");
+            else foreach (string id in new[] { "player.failed", "player.buffering", "player.playing", "export.text" })
+                if (Find(id) != null) details.Add(id);
+        }
+        catch (Exception) { /* Preserve the original failed assertion. */ }
+        return string.Join(", ", details);
     }
 
     private void Start()
@@ -166,6 +198,10 @@ public abstract partial class ScenarioTest
         var parts = new List<string> { e.Current.Name, e.Current.ItemStatus };
         if (!e.Current.IsPassword && e.TryGetCurrentPattern(ValuePattern.Pattern, out object value))
             parts.Add(((ValuePattern)value).Current.Value);
+        // A multiline export can expose its full document through TextPattern alone.
+        if (!e.Current.IsPassword && e.Current.AutomationId == "export.text" &&
+            e.TryGetCurrentPattern(TextPattern.Pattern, out object text))
+            parts.Add(((TextPattern)text).DocumentRange.GetText(-1));
         foreach (AutomationElement inner in e.FindAll(TreeScope.Descendants,
                      new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)))
             parts.Add(inner.Current.Name);
@@ -230,6 +266,12 @@ public abstract partial class ScenarioTest
         Until("playlist selection enabled", () => Find("playlist.select") is { } select && Selected(select) == true);
         Tap("playback.play", 1);
         Until("one song selected", () => Find("library.playlist.remove") is { } remove && Content(remove).Contains("(1)"));
+        Until("selected song has a checkmark", () => Find("playback.play", 1)?.Current.Name == "☑  春风");
+        Tap("playback.play", 1);
+        Until("deselection clears the count", () => Find("playback.play", 1)?.Current.Name == "☐  春风" &&
+            Find("library.playlist.remove") == null);
+        Tap("playback.play", 1);
+        Until("song can be reselected", () => Find("library.playlist.remove") is { } count && Content(count).Contains("(1)"));
         Open("Ocean");
         Assert.IsNull(Find("playback.play"), "The new playlist should be empty");
         Open("春日现场");
@@ -333,20 +375,34 @@ public abstract partial class ScenarioTest
         {
             Until("taskbar button for BiliMusic", () =>
             {
+                // Both the tray icon and the taskbar entry are named BiliMusic.
+                // Prefer the task list button when Explorer exposes its class.
+                AutomationElement? fallback = null;
                 foreach (AutomationElement entry in shell.FindAll(TreeScope.Descendants, button))
                 {
                     if (!entry.Current.Name.Contains("BiliMusic", StringComparison.OrdinalIgnoreCase)) continue;
                     var r = entry.Current.BoundingRectangle;
                     if (r.IsEmpty || r.Width < 1 || entry.Current.IsOffscreen) continue;
-                    return SetCursorPos((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2));
+                    fallback ??= entry;
+                    if (entry.Current.ClassName.Contains("TaskListButton", StringComparison.OrdinalIgnoreCase))
+                    {
+                        fallback = entry;
+                        break;
+                    }
                 }
-                return false;
+                if (fallback == null) return false;
+                var bounds = fallback.Current.BoundingRectangle;
+                return SetCursorPos((int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + bounds.Height / 2));
             });
             AutomationElement? next = null;
             Until("Explorer thumbnail for 下一首", () =>
             {
                 var explorer = new PropertyCondition(AutomationElement.ProcessIdProperty, shell.Current.ProcessId);
-                var matches = new PropertyCondition(AutomationElement.NameProperty, "下一首 · BiliMusic");
+                // Different shell versions expose the THUMBBUTTON tip through
+                // either Name or HelpText. Keep matching the exact app action.
+                const string label = "下一首 · BiliMusic";
+                var matches = new OrCondition(new PropertyCondition(AutomationElement.NameProperty, label),
+                    new PropertyCondition(AutomationElement.HelpTextProperty, label));
                 foreach (AutomationElement window in AutomationElement.RootElement.FindAll(TreeScope.Children, explorer))
                 {
                     next = window.FindFirst(TreeScope.Descendants, matches);

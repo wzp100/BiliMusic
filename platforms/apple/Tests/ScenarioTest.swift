@@ -36,7 +36,11 @@ class ScenarioTest: XCTestCase {
                 }
             } catch {
                 attachScreen(app, "\(id)-\(index + 1)-failure")
-                XCTFail("\(id), step \(index + 1) \(step): \(error)")
+                // Input steps may contain credentials or an entire import.
+                let action = ["tap", "input", "adjust", "platform", "window", "on", "expect", "absent"]
+                    .first { step[$0] != nil } ?? "unknown"
+                let control = step[action] as? String ?? ""
+                XCTFail("\(id), step \(index + 1) \(action) \(control): \(error)")
                 throw error
             }
         }
@@ -221,13 +225,42 @@ class ScenarioTest: XCTestCase {
         private func press(_ item: XCUIElement) throws {
             try wait("enabled \(item.identifier)") { item.exists && item.isEnabled }
             #if os(macOS)
+            try reveal(item)
             item.click()
             #else
             item.tap()
             #endif
         }
 
-        private func replace(_ field: XCUIElement, _ text: String) throws {
+        #if os(macOS)
+        private func reveal(_ item: XCUIElement) throws {
+            guard !item.isHittable, !item.identifier.isEmpty else { return }
+            // XCUITest may try to click a short horizontal scroller entirely
+            // outside its parent. Scroll the outer page first, then let XCTest
+            // handle any horizontal movement on the now-visible row.
+            let ancestors = app.scrollViews.containing(.any, identifier: item.identifier)
+            guard let page = ancestors.allElementsBoundByIndex.max(by: {
+                $0.frame.height < $1.frame.height
+            }) else { return }
+            for _ in 0..<12 {
+                if item.isHittable { return }
+                let viewport = page.frame.intersection(app.windows.firstMatch.frame)
+                guard !viewport.isEmpty else { break }
+                let center = item.frame.midY
+                let distance = viewport.midY - center
+                if abs(distance) < 8 { break }
+                let limit = max(48, viewport.height * 0.7)
+                page.scroll(byDeltaX: 0, deltaY: max(-limit, min(limit, distance)))
+                RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            }
+        }
+        #endif
+
+        private func replace(_ control: XCUIElement, _ text: String) throws {
+            // On macOS a SwiftUI TextEditor can expose its surrounding
+            // NSScrollView as the tagged element. Focus the actual editor.
+            let editor = control.textViews.firstMatch
+            let field = control.elementType == .scrollView && editor.exists ? editor : control
             try press(field)
             #if os(macOS)
             field.typeKey("a", modifierFlags: .command)
@@ -258,9 +291,24 @@ class ScenarioTest: XCTestCase {
             } else if let id = step["adjust"] as? String, let fraction = step["fraction"] as? Double {
                 let slider = try element(id, index)
                 #if os(macOS)
+                try reveal(slider)
                 slider.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5)).click()
                 #else
-                slider.adjust(toNormalizedSliderPosition: CGFloat(fraction))
+                // SwiftUI tracks may round accessibility increments. Drag the
+                // thumb along the actual track and verify the displayed value
+                // in the following scenario step, using the original tolerance.
+                if !slider.isHittable { app.swipeUp() }
+                try wait("visible \(id)") { slider.isHittable }
+                let frame = slider.frame
+                let radius = min(16, frame.height / 2)
+                let start = slider.coordinate(withNormalizedOffset: .zero)
+                func thumb(_ fraction: CGFloat) -> XCUICoordinate {
+                    let x = radius + fraction * (frame.width - 2 * radius)
+                    return start.withOffset(CGVector(dx: x, dy: frame.height / 2))
+                }
+                let initial = slider.normalizedSliderPosition
+                guard (0...1).contains(initial) else { throw Issue.invalid("slider value \(id)") }
+                thumb(initial).press(forDuration: 0.15, thenDragTo: thumb(CGFloat(fraction)))
                 #endif
             } else if let id = step["platform"] as? String {
                 try platform(id)
@@ -268,7 +316,7 @@ class ScenarioTest: XCTestCase {
                 try window(id)
             } else if let id = step["on"] as? String {
                 let item = try element(id, index)
-                try wait("\(step)") {
+                try wait("value of \(id) at \(index)") {
                     guard item.exists else { return false }
                     if let match = step["text"] as? String {
                         return self.label(item).contains(match) ||
@@ -284,7 +332,7 @@ class ScenarioTest: XCTestCase {
                 try wait(value) { self.includes(value) }
             } else if let value = step["absent"] as? String {
                 try wait("removed \(value)") { !self.includes(value) }
-            } else { throw Issue.invalid("\(step)") }
+            } else { throw Issue.invalid("unsupported action") }
         }
 
         private func platform(_ id: String) throws {
@@ -309,24 +357,36 @@ class ScenarioTest: XCTestCase {
             case "playback.system":
                 #if os(macOS)
                 // The same system-defined Play/Pause events as a media keyboard.
+                // Let the Now Playing service pick up this application's
+                // playback state before posting the first hardware event.
+                RunLoop.current.run(until: Date().addingTimeInterval(0.6))
                 for event in [0xA00, 0xB00] {
                     let key = try XCTUnwrap(NSEvent.otherEvent(with: .systemDefined, location: .zero,
-                        modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(event)), timestamp: 0,
+                        modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(event)), timestamp: ProcessInfo.processInfo.systemUptime,
                         windowNumber: 0, context: nil, subtype: 8, data1: (16 << 16) | event, data2: -1))
                     try XCTUnwrap(key.cgEvent).post(tap: .cghidEventTap)
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.08))
                 }
                 #else
                 let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.0))
-                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.77))
+                // Use the screen edge, not the application's safe area. A
+                // long swipe can skip the first Control Center page on iOS 18+.
+                let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.005))
+                let end = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.38))
                 start.press(forDuration: 0.1, thenDragTo: end)
-                let selector = NSPredicate(format: "label IN %@ OR identifier IN %@", argumentArray: [
-                    ["暂停", "Pause", "播放/暂停", "Play/Pause"],
-                    ["Pause", "play-pause-button", "PlayPauseButton"]
+                let selector = NSPredicate(format: "label IN %@ OR identifier IN %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@", argumentArray: [
+                    ["暂停", "Pause", "播放/暂停", "播放或暂停", "Play/Pause", "Play or Pause"],
+                    ["Pause", "play-pause-button", "PlayPauseButton", "PlayPause", "playPauseButton"],
+                    "Pause,", "暂停，"
                 ])
-                let pause = springboard.buttons.matching(selector).firstMatch
-                try wait("system pause button") { pause.exists && pause.isHittable }
-                pause.tap()
+                var pause: XCUIElement?
+                try wait("system pause button") {
+                    pause = springboard.buttons.matching(selector).allElementsBoundByIndex.first {
+                        $0.isEnabled && $0.isHittable
+                    }
+                    return pause != nil
+                }
+                try XCTUnwrap(pause).tap()
                 let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
                 bottom.press(forDuration: 0.1, thenDragTo: start)
                 app.activate()

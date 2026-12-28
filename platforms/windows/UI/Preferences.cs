@@ -76,8 +76,8 @@ internal sealed partial class MainWindow
         }
         if (client.Exported is { } json)
         {
-            var document = Mark(new TextBox { Text = json, IsReadOnly = true, AcceptsReturn = true,
-                MaxHeight = 160, TextWrapping = TextWrapping.Wrap }, "export.text");
+            var document = Mark(new TextBox { IsReadOnly = true, AcceptsReturn = true,
+                MaxHeight = 160, TextWrapping = TextWrapping.Wrap, Text = json }, "export.text");
             view.Children.Add(document);
             view.Children.Add(Chips(Pill("export.save", "存储文件", () => _ = SaveLibrary(json)),
                                    Pill("export.cancel", "关闭", () => { client.Exported = null; Refresh(); })));

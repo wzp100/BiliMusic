@@ -122,10 +122,10 @@ internal sealed partial class MainWindow
     {
         var field = Mark(new TextBox
         {
-            Text = value, PlaceholderText = title, MinHeight = lines ? 116 : 36,
+            PlaceholderText = title, MinHeight = lines ? 116 : 36,
             AcceptsReturn = lines, MaxLength = lines ? 0 : 4096,
             TextWrapping = lines ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            IsSpellCheckEnabled = false, MaxHeight = lines ? 280 : 48
+            IsSpellCheckEnabled = false, MaxHeight = lines ? 280 : 48, Text = value
         }, id, title);
         field.TextChanged += (_, _) => changed(field.Text);
         return field;

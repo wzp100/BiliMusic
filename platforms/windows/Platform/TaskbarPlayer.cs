@@ -60,10 +60,22 @@ internal sealed class TaskbarPlayer : IDisposable
         {
             if (!added)
             {
-                shell.ThumbBarAddButtons(hwnd, (uint)buttons.Length, buttons);
+                // The initial registration can race TaskbarButtonCreated.
+                // Explorer allows a single toolbar per taskbar button.
+                try { shell.ThumbBarAddButtons(hwnd, (uint)buttons.Length, buttons); }
+                catch (COMException)
+                {
+                    shell.ThumbBarUpdateButtons(hwnd, (uint)buttons.Length, buttons);
+                }
                 added = true;
             }
             else shell.ThumbBarUpdateButtons(hwnd, (uint)buttons.Length, buttons);
+        }
+        catch (COMException) { added = false; return; }
+
+        // Failure to set an overlay does not invalidate a working toolbar.
+        try
+        {
             shell.SetThumbnailTooltip(hwnd, track == null ? "BiliMusic" : $"{track.Title} · {track.Artist}");
             string url = track?.CoverUrl ?? "";
             if (url != cover)
@@ -75,7 +87,7 @@ internal sealed class TaskbarPlayer : IDisposable
                 if (track != null) _ = Overlay(url, track.AlbumTitle ?? track.Title, generation);
             }
         }
-        catch (COMException) { added = false; }
+        catch (COMException) { /* Explorer may be rebuilding the preview. */ }
     }
 
     private async Task Overlay(string url, string title, int request)

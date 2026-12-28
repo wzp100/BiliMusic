@@ -55,10 +55,16 @@ struct Pill: View {
 
 struct Chips<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    private var row: some View {
+        HStack(spacing: Palette.spacingSmall) { content() }
+    }
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Palette.spacingSmall) { content() }
-        }
+        // A short row needs no nested scroll area. It can otherwise intercept
+        // attempts to reveal an off-screen button in the vertical page.
+        ViewThatFits(in: .horizontal) {
+            row.fixedSize(horizontal: true, vertical: false)
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

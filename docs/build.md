@@ -109,9 +109,9 @@ cargo xtask package macos
 
 ## 持续集成
 
-`.github/workflows/build.yml` 为主线推送、拉取请求和合并队列分别运行 Linux、Windows、iPhone、iPad 和 Mac 验证。Android 使用支持 KVM 的 Linux runner。必要时通过仓库变量 `BILIMUSIC_WINDOWS_RUNNER`、`BILIMUSIC_APPLE_RUNNER` 选择具有系统媒体和桌面权限的隔离 runner。不要让来自外部贡献者的代码接触持久化的个人账号、生产密钥或可信设备。
+`.github/workflows/build.yml` 为主线推送、拉取请求和合并队列分别运行 Linux、Windows、iPhone、iPad 和 Mac 验证。Android 使用支持 KVM 的 Linux runner。Apple 构建同时最多使用两台 Mac。Windows 托管机在测试前启动音频服务，播放验证依然需要真实可用的输出端点。必要时通过仓库变量 `BILIMUSIC_WINDOWS_RUNNER`、`BILIMUSIC_APPLE_RUNNER` 选择具有系统媒体和桌面权限的隔离 runner。不要让来自外部贡献者的代码接触持久化的个人账号、生产密钥或可信设备。
 
-在仓库分支保护或规则集中，将 **Required platform parity** 设为必需检查。工作流会返回失败，能否阻止合并由仓库规则决定。所有产物均留在构建制品中，工作流没有发布权限。
+在仓库分支保护或规则集中，将 **Required platform parity** 设为必需检查。工作流会返回失败，能否阻止合并由仓库规则决定。常规验证只读仓库。Android 预览版的草稿上传和签名包安装验证需要访问未公开的草稿，均不会自动发布。安装验证在独立的 Android 8.0 模拟器中安装两个版本、核对独立 UID，再冷启动预览版两次。
 
 同一提交的原生验证报告可在独立检出目录中合并。把 `evidence-*` 解压到 `build/reports/`，把 `product-*` 的平台子目录解压到 `build/packages/`。不要覆盖其他平台报告，也不要合并不同源码的结果。
 

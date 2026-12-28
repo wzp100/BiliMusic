@@ -1,6 +1,7 @@
 using BiliMusic.Core;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
@@ -179,36 +180,41 @@ internal sealed partial class MainWindow
             () => Send(new Command.Favorite(track)), liked);
     }
 
-    private void Songs(StackPanel panel, Track[] tracks, string? selectionOwner = null)
+    private void Songs(StackPanel panel, Track[] tracks, Action<string>? toggle = null)
     {
         if (tracks.Length == 0) return;
         var list = new ItemsRepeater
         {
-            ItemsSource = tracks, ItemTemplate = new SongFactory(this, selectionOwner),
+            ItemsSource = tracks, ItemTemplate = new SongFactory(this, toggle),
             Layout = new StackLayout { Spacing = 4 }
         };
         panel.Children.Add(list);
     }
 
-    private sealed partial class SongFactory(MainWindow owner, string? selectionOwner) : IElementFactory
+    private sealed partial class SongFactory(MainWindow owner, Action<string>? toggle) : IElementFactory
     {
-        public UIElement GetElement(ElementFactoryGetArgs args) => owner.SongRow((Track)args.Data, selectionOwner);
+        public UIElement GetElement(ElementFactoryGetArgs args) => owner.SongRow((Track)args.Data, toggle);
         public void RecycleElement(ElementFactoryRecycleArgs args) { }
     }
 
-    private FrameworkElement SongRow(Track track, string? selectionOwner)
+    private FrameworkElement SongRow(Track track, Action<string>? toggle)
     {
-        bool selecting = selectionOwner != null;
-        var title = selecting ? (playlistSelection.Contains(track.Id) ? "☑  " : "☐  ") + track.Title : track.Title;
-        var play = Click("playback.play", Strip(1, Art(track.CoverUrl), Caption(title, track.Artist)), title, () =>
+        string Label() => toggle == null ? track.Title :
+            (playlistSelection.Contains(track.Id) ? "☑  " : "☐  ") + track.Title;
+        var title = Single(Label(), 16, true);
+        var caption = Stack(4, title, Single(track.Artist, 13, subtle: true));
+        var play = Click("playback.play", Strip(1, Art(track.CoverUrl), caption), title.Text, () =>
         {
-            if (!selecting) Send(new Command.Play(track));
-            else if (choosing && playlist == selectionOwner && page == PageMode.Library && panel == PanelMode.None)
-            {
-                if (!playlistSelection.Add(track.Id)) playlistSelection.Remove(track.Id);
-                Refresh();
-            }
+            if (toggle == null) Send(new Command.Play(track));
+            else toggle(track.Id);
         }, true);
+        // Keep the focused ItemsRepeater element and its UIA peer alive
+        // while its Invoke/Click callback is running.
+        if (toggle != null) play.Click += (_, _) =>
+        {
+            title.Text = Label();
+            AutomationProperties.SetName(play, title.Text);
+        };
         return Strip(0, play, Favorite(track), Icon("track.more", "\uE712", "更多操作", () => _ = TrackActions(track)));
     }
 

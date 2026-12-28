@@ -161,8 +161,12 @@ final class AudioEngine: PlaybackOutput {
             default: break
             }
         })
-        clock = native.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { point in
-            if point.isNumeric { emit(.position, Self.milliseconds(point.seconds)) }
+        clock = native.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak native] point in
+            // AVPlayer can report an initial zero while paused, even after the
+            // core has restored a checkpoint and requested its exact seek.
+            // Paused seeks already publish their position through PlaybackState.
+            guard native?.timeControlStatus == .playing, point.isNumeric else { return }
+            emit(.position, Self.milliseconds(point.seconds))
         }
         let hub = NotificationCenter.default
         notifications.append(hub.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification,

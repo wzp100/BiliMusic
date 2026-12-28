@@ -2,7 +2,7 @@ name: Native verification
 
 on:
   push:
-    branches: [master, main, 'release/native-*-preview.*']
+    branches: [master, main, refactor/native, 'release/native-*-preview.*']
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -265,6 +265,27 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: python .github/annotate.py cargo xtask build windows
+      - name: Start audio services on the disposable Windows test host
+        if: runner.environment == 'github-hosted'
+        shell: pwsh
+        run: |
+          foreach ($name in 'AudioEndpointBuilder', 'Audiosrv') {
+            $service = Get-Service -Name $name -ErrorAction SilentlyContinue
+            if ($null -eq $service) {
+              Write-Warning "$name unavailable"
+              continue
+            }
+            if ($service.StartType -eq 'Disabled') {
+              Set-Service -Name $name -StartupType Manual -ErrorAction Continue
+            }
+            if ($service.Status -ne 'Running') {
+              Start-Service -Name $name -ErrorAction Continue
+            }
+            $service.Refresh()
+            Write-Host "$name $($service.Status)"
+          }
+          $devices = @(Get-PnpDevice -PresentOnly -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue)
+          Write-Host "::notice title=Windows audio::Detected $($devices.Count) active audio endpoints"
       - run: python .github/annotate.py cargo xtask test windows
       - run: python .github/annotate.py cargo xtask package windows
         if: '!cancelled()'
@@ -293,6 +314,7 @@ jobs:
   apple:
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         platform: [ios, ipados, macos]
     runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_APPLE_RUNNER) || 'macos-26' }}

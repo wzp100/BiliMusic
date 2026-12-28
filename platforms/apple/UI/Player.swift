@@ -287,7 +287,7 @@ struct QueuePanel: View {
                                 }
                                 Caption(title: item.track.title, detail: item.track.artist)
                                     .foregroundStyle(client.player?.current?.key == item.key ? Color.accentColor : Color.primary)
-                            }.contentShape(Rectangle())
+                            }.frame(minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("playback.queue.select")
                             .accessibilityAddTraits(editing && chosen.contains(item.key) ? .isSelected : [])
                         if index > 0 {
