@@ -219,6 +219,10 @@ internal sealed partial class MainWindow : Window
                     if (panel == PanelMode.Comments) QueueRefresh();
                 }
                 return;
+            // Play publishes the queue before the playback state. Rebuilding
+            // Search here detaches its focused ItemsRepeater row during UIA
+            // invocation. Only QueueView renders the updated list of items.
+            case CoreEvent.Queue when panel != PanelMode.Queue: return;
             case CoreEvent.Playback:
                 desktop?.Update(client.Player);
                 UpdateDesktopLine();

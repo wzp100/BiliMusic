@@ -317,7 +317,7 @@ jobs:
       max-parallel: 2
       matrix:
         platform: [ios, ipados, macos]
-    runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_APPLE_RUNNER) || 'macos-26' }}
+    runs-on: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.BILIMUSIC_APPLE_RUNNER) || 'macos-26-intel' }}
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
